@@ -1,16 +1,16 @@
 {
-  "snapshot": "2026-11-22-247a3868b291",
+  "snapshot": "2026-11-29-429d29362e68",
   "sourceCommit": "8e227be44f288d34463e23bf04e9b564d3c16f79",
   "scope": "Bundled GO gender templates, form mappings, Shadow/base agreement and all supported evolution paths; not a live availability audit.",
-  "total": 1637,
-  "sourceBacked": 1634,
+  "total": 1638,
+  "sourceBacked": 1635,
   "unverified": [
     "golisopodsh",
     "goodra_hisuian",
     "sliggoo_hisuian"
   ],
-  "inheritedTemporaryForms": 63,
-  "traversals": 11876,
+  "inheritedTemporaryForms": 64,
+  "traversals": 11884,
   "failures": [],
   "entries": [
     {
@@ -3572,6 +3572,23 @@
       "templates": [
         "SPAWN_V0036_POKEMON_CLEFABLE_NORMAL"
       ],
+      "sharedAppearance": false,
+      "source": "go-gamemaster",
+      "status": "source-backed"
+    },
+    {
+      "id": "clefable_mega",
+      "name": "Clefable (Mega)",
+      "dex": 36,
+      "fixed": null,
+      "allowed": [
+        "female",
+        "male"
+      ],
+      "templates": [
+        "SPAWN_V0036_POKEMON_CLEFABLE_NORMAL"
+      ],
+      "inheritedFrom": "clefable",
       "sharedAppearance": false,
       "source": "go-gamemaster",
       "status": "source-backed"

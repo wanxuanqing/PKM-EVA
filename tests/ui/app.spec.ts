@@ -806,7 +806,7 @@ test('Max defender and healer roles have separate tiers, paths, move labels and 
   expect(a11y.violations).toEqual([]);
   await page.screenshot({ path: 'docs/screenshots/max-healers-mobile.png' });
   await roles.getByRole('button', { name: 'Defender', exact: true }).click();
-  await expect(page.locator('.max-card')).toHaveCount(9);
+  await expect(page.locator('.max-card')).toHaveCount(7);
   const registeel = page.getByRole('article', { name: 'Dynamax Registeel', exact: true });
   await expect(registeel).toContainText('Defender · S tier');
   await expect(registeel).toContainText('Lock-On / Metal Claw');

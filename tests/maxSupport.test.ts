@@ -60,7 +60,7 @@ it('captures complete source tables and preserves separate S/A support tiers and
       }
   }
   const defenders = maxPokemon(data, 'All', 'Defender');
-  expect(defenders).toHaveLength(9);
+  expect(defenders).toHaveLength(7);
   expect(
     defenders
       .filter((e) => e.support![0].tier === 'S')

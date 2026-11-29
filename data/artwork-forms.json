@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-11-22",
+  "reviewed": "2026-11-28",
   "forms": {
     "abomasnow_mega": {
       "id": 10060,
@@ -180,6 +180,12 @@
       "url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/10292.png",
       "kind": "artwork",
       "source": "https://pokeapi.co/api/v2/pokemon/chesnaught-mega"
+    },
+    "clefable_mega": {
+      "id": 10278,
+      "url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/10278.png",
+      "kind": "artwork",
+      "source": "https://pokeapi.co/api/v2/pokemon/clefable-mega"
     },
     "corsola_galarian": {
       "id": 10173,
