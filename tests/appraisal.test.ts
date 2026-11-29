@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import express from 'express';
 import { readFileSync } from 'node:fs';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { PassThrough } from 'node:stream';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import pointer from '../src/data/current.json';
 import type { Catalog, IVs } from '../src/types';
 import { statsAt } from '../src/lib/calculator';
@@ -12,10 +16,12 @@ import {
   type BandSignature,
 } from '../src/lib/frameExtract';
 import {
+  createServerApp,
   handleScanAppraisal,
   PRODUCTION_CSP,
   runWithModelFallback,
   ScanGuard,
+  selectCompressionEncoding,
   validateScanFrames,
   withTimeout,
 } from '../server';
@@ -214,6 +220,18 @@ describe('server /api/scan-appraisal endpoint', () => {
         frames: [{ id: 'f1', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'video/mp4' }],
       }).error,
     ).toContain('unsupported mimeType');
+    expect(
+      validateScanFrames({
+        frames: [{ id: 'f1', imageBase64: 'not valid base64!!!', mimeType: 'image/jpeg' }],
+      }).error,
+    ).toContain('invalid base64');
+    expect(
+      validateScanFrames({
+        frames: [
+          { id: 'f1', imageBase64: 'A'.repeat(6 * 1024 * 1024 + 4), mimeType: 'image/jpeg' },
+        ],
+      }).error,
+    ).toContain('maximum allowed image size');
   });
 
   it('propagates real API errors cleanly and returns structured readings when valid', async () => {
@@ -359,14 +377,202 @@ describe('server /api/scan-appraisal endpoint', () => {
     expect(afterReset.ok).toBe(true);
     if (afterReset.ok) afterReset.release();
 
-    // Upstream timeout rejects cleanly with status 504
-    await expect(withTimeout(new Promise(() => {}), 25, 'Gemini test')).rejects.toMatchObject({
-      status: 504,
-    });
+    // Upstream timeout aborts the provided AbortSignal and rejects cleanly with status 504
+    let observedSignal: AbortSignal | undefined;
+    await expect(
+      withTimeout(
+        (signal) => {
+          observedSignal = signal;
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('aborted by signal')));
+          });
+        },
+        25,
+        'Gemini test',
+      ),
+    ).rejects.toMatchObject({ status: 504 });
+    expect(observedSignal?.aborted).toBe(true);
 
-    // Production CSP mirrors public/_headers while permitting local blob: media/image decoding
+    // Budget accounting: 503 refunds daily frames, 504 timeout does NOT refund daily frames
+    const budgetGuard = new ScanGuard({ maxPerMinute: 10, dailyMaxFrames: 10, maxConcurrent: 2 });
+    const res503 = await handleScanAppraisal(
+      { frames: [{ id: 'f1', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' }] },
+      async () => {
+        const err = new Error('Unavailable') as Error & { status?: number };
+        err.status = 503;
+        throw err;
+      },
+      { ip: '10.0.0.1', guard: budgetGuard },
+    );
+    expect(res503.status).toBe(503);
+    expect(budgetGuard.dailyFramesUsed).toBe(0);
+
+    const res504 = await handleScanAppraisal(
+      { frames: [{ id: 'f1', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' }] },
+      async () => {
+        const err = new Error('Timed out') as Error & { status?: number };
+        err.status = 504;
+        throw err;
+      },
+      { ip: '10.0.0.1', guard: budgetGuard },
+    );
+    expect(res504.status).toBe(504);
+    expect(budgetGuard.dailyFramesUsed).toBe(1);
+
+    // Production CSP and public/_headers stay in exact sync, including blob: media/image decoding
     expect(PRODUCTION_CSP).toContain("frame-ancestors 'none'");
     expect(PRODUCTION_CSP).toContain("media-src 'self' blob:");
     expect(PRODUCTION_CSP).toContain('blob:');
+    const headersFile = readFileSync('public/_headers', 'utf8');
+    const cspLine = headersFile
+      .split(/\r?\n/)
+      .find((line) => line.trim().startsWith('Content-Security-Policy:'));
+    expect(cspLine?.replace(/^\s*Content-Security-Policy:\s*/, '').trim()).toBe(PRODUCTION_CSP);
+    expect(headersFile).toContain('X-Frame-Options: DENY');
+  });
+
+  it('negotiates Brotli/Gzip encodings and serves /api/health, compression, and scoped JSON errors', async () => {
+    expect(selectCompressionEncoding('gzip, deflate, br')).toBe('br');
+    expect(selectCompressionEncoding('br;q=0.4, gzip;q=0.9')).toBe('gzip');
+    expect(selectCompressionEncoding('br;q=0, gzip;q=1')).toBe('gzip');
+    expect(selectCompressionEncoding('br;q=0, gzip;q=0')).toBeNull();
+    expect(selectCompressionEncoding(undefined)).toBeNull();
+
+    const app = await createServerApp({
+      mode: 'api-only',
+      scanner: async (frames) =>
+        frames.map((f) => ({
+          id: f.id,
+          readable: true,
+          reason: null,
+          speciesName: 'Duskull',
+          formHints: [],
+          attackIv: 1,
+          defenseIv: 12,
+          hpIv: 13,
+          cp: 500,
+          hp: 60,
+          gender: 'male' as const,
+          isShadow: false,
+          isShiny: false,
+          isCostume: false,
+          isTraded: false,
+          isMaxBattle: false,
+          confidence: 'high' as const,
+          uncertainFields: [],
+        })),
+    });
+
+    const largePayload = { items: Array.from({ length: 120 }, (_, i) => `pokemon-entry-${i}`) };
+    app.get('/api/test-large', (_req, res) => {
+      res.setHeader('ETag', '"strong-etag-1"');
+      res.json(largePayload);
+    });
+    app.use('/static-test', express.static('public'));
+
+    const sendRaw = (
+      method: string,
+      path: string,
+      headers: Record<string, string> = {},
+      body?: string,
+    ) =>
+      new Promise<{
+        status: number;
+        headers: Record<string, string | number | string[] | undefined>;
+        raw: Buffer;
+      }>((resolve, reject) => {
+        const reqSocket = Object.assign(new PassThrough(), {
+          remoteAddress: '127.0.0.1',
+          encrypted: false,
+        });
+        const req = new IncomingMessage(reqSocket as never);
+        req.method = method;
+        req.url = path;
+        req.headers = Object.fromEntries(
+          Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
+        );
+        if (body !== undefined) {
+          req.headers['content-length'] = String(Buffer.byteLength(body));
+          req.push(Buffer.from(body, 'utf8'));
+        }
+        req.push(null);
+
+        const res = new ServerResponse(req);
+        res.useChunkedEncodingByDefault = false;
+        const wireChunks: Buffer[] = [];
+        const resSocket = Object.assign(new PassThrough(), {
+          remoteAddress: '127.0.0.1',
+        });
+        resSocket.on('data', (chunk: Buffer) => wireChunks.push(chunk));
+        resSocket.on('drain', () => res.emit('drain'));
+        res.assignSocket(resSocket as never);
+        res.on('error', reject);
+        res.on('finish', () => {
+          const wire = Buffer.concat(wireChunks);
+          const sep = wire.indexOf('\r\n\r\n');
+          const raw = sep >= 0 ? wire.subarray(sep + 4) : wire;
+          resolve({
+            status: res.statusCode,
+            headers: res.getHeaders(),
+            raw,
+          });
+        });
+
+        app(req, res);
+      });
+
+    // Health check is tiny, uncached, uncompressed, and includes security headers
+    const health = await sendRaw('GET', '/api/health', { 'Accept-Encoding': 'br, gzip' });
+    expect(health.status).toBe(200);
+    expect(health.headers['cache-control']).toBe('no-store');
+    expect(health.headers['content-encoding']).toBeUndefined();
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+    expect(health.headers['x-frame-options']).toBe('DENY');
+    expect(JSON.parse(health.raw.toString('utf8'))).toMatchObject({
+      ok: true,
+      mode: 'api-only',
+    });
+
+    // Large JSON compresses with Brotli, weakens strong ETag, and sets Vary: Accept-Encoding
+    const brRes = await sendRaw('GET', '/api/test-large', { 'Accept-Encoding': 'gzip, br' });
+    expect(brRes.status).toBe(200);
+    expect(brRes.headers['content-encoding']).toBe('br');
+    expect(String(brRes.headers['vary']).toLowerCase()).toContain('accept-encoding');
+    expect(brRes.headers['etag']).toBe('W/"strong-etag-1"');
+    expect(brRes.raw.length).toBeLessThan(JSON.stringify(largePayload).length / 2);
+    expect(JSON.parse(brotliDecompressSync(brRes.raw).toString('utf8'))).toEqual(largePayload);
+
+    // Gzip fallback works cleanly
+    const gzRes = await sendRaw('GET', '/api/test-large', { 'Accept-Encoding': 'gzip' });
+    expect(gzRes.status).toBe(200);
+    expect(gzRes.headers['content-encoding']).toBe('gzip');
+    expect(JSON.parse(gunzipSync(gzRes.raw).toString('utf8'))).toEqual(largePayload);
+
+    // Identity returns uncompressed JSON while still advertising Vary: Accept-Encoding
+    const idRes = await sendRaw('GET', '/api/test-large', { 'Accept-Encoding': 'identity' });
+    expect(idRes.status).toBe(200);
+    expect(idRes.headers['content-encoding']).toBeUndefined();
+    expect(String(idRes.headers['vary']).toLowerCase()).toContain('accept-encoding');
+    expect(JSON.parse(idRes.raw.toString('utf8'))).toEqual(largePayload);
+
+    // Malformed JSON on /api/scan-appraisal returns a clean 400 JSON error
+    const badJson = await sendRaw(
+      'POST',
+      '/api/scan-appraisal',
+      { 'Content-Type': 'application/json' },
+      '{not-json',
+    );
+    expect(badJson.status).toBe(400);
+    expect(JSON.parse(badJson.raw.toString('utf8'))).toHaveProperty('error');
+
+    // Streamed multi-chunk static asset (the 2.2 MB catalog) compresses cleanly with backpressure
+    const origCatalog = readFileSync(`public${pointer.file}`);
+    const staticBr = await sendRaw('GET', `/static-test${pointer.file}`, {
+      'Accept-Encoding': 'br, gzip',
+    });
+    expect(staticBr.status).toBe(200);
+    expect(staticBr.headers['content-encoding']).toBe('br');
+    expect(staticBr.raw.length).toBeLessThan(origCatalog.length / 5);
+    expect(brotliDecompressSync(staticBr.raw).equals(origCatalog)).toBe(true);
   });
 });

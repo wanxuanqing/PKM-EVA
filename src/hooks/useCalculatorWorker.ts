@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectiveMax } from '../lib/calculator';
 import type { Catalog, IVResult, IVs, Option, Settings } from '../types';
 import type { CalculationRequest, CalculationResponse } from '../worker/calculator.worker';
+
+type WorkerResolution = {
+  key: string;
+  results: Record<string, IVResult>;
+  error: string;
+};
 
 export function useCalculatorWorker({
   data,
@@ -18,11 +24,34 @@ export function useCalculatorWorker({
   settings: Settings;
   currentLevel: string;
 }) {
-  const [calculations, setCalculations] = useState<Record<string, IVResult>>({});
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState('');
+  const [resolved, setResolved] = useState<WorkerResolution>({ key: '', results: {}, error: '' });
   const worker = useRef<Worker | null>(null);
   const serial = useRef(0);
+  const activeKeyRef = useRef('');
+
+  const pvp = useMemo(
+    () =>
+      ivs && valid
+        ? baseOptions.filter((o) => ['GL', 'UL', 'ML'].includes(o.role) && o.species.baseStats)
+        : [],
+    [ivs, valid, baseOptions],
+  );
+
+  const requestKey = useMemo(
+    () =>
+      pvp.length && ivs
+        ? JSON.stringify([
+            data.version,
+            ivs,
+            currentLevel,
+            settings.maxLevel,
+            settings.bestBuddy,
+            settings.floor,
+            pvp.map((o) => o.key),
+          ])
+        : '',
+    [data.version, ivs, currentLevel, settings.maxLevel, settings.bestBuddy, settings.floor, pvp],
+  );
 
   useEffect(() => {
     const w = new Worker(new URL('../worker/calculator.worker.ts', import.meta.url), {
@@ -31,35 +60,28 @@ export function useCalculatorWorker({
     worker.current = w;
     w.onmessage = (event: MessageEvent<CalculationResponse>) => {
       if (event.data.id !== serial.current) return;
-      setBusy(false);
-      setError(event.data.error ?? '');
-      setCalculations(event.data.results ?? {});
+      setResolved({
+        key: activeKeyRef.current,
+        results: event.data.results ?? {},
+        error: event.data.error ?? '',
+      });
     };
     w.onerror = () => {
-      setError('The calculator could not start. Reload the app to try again.');
-      setBusy(false);
+      setResolved({
+        key: activeKeyRef.current,
+        results: {},
+        error: 'The calculator could not start. Reload the app to try again.',
+      });
     };
     return () => w.terminate();
   }, []);
 
   useEffect(() => {
-    serial.current++;
-    setCalculations({});
-    setError('');
-    if (!ivs || !valid) {
-      setBusy(false);
-      return;
-    }
-    const pvp = baseOptions.filter(
-      (o) => ['GL', 'UL', 'ML'].includes(o.role) && o.species.baseStats,
-    );
-    if (!pvp.length) {
-      setBusy(false);
-      return;
-    }
-    setBusy(true);
+    const requestId = ++serial.current;
+    activeKeyRef.current = requestKey;
+    if (!requestKey || !ivs) return;
     const request: CalculationRequest = {
-      id: serial.current,
+      id: requestId,
       version: data.version,
       ivs,
       currentLevel: currentLevel === '' ? undefined : Number(currentLevel),
@@ -78,7 +100,12 @@ export function useCalculatorWorker({
       })),
     };
     worker.current?.postMessage(request);
-  }, [ivs, valid, baseOptions, data, settings, currentLevel]);
+  }, [requestKey, ivs, pvp, data, settings, currentLevel]);
 
-  return { calculations, busy, error };
+  const isCurrent = Boolean(requestKey) && resolved.key === requestKey;
+  return {
+    calculations: isCurrent ? resolved.results : {},
+    busy: Boolean(requestKey) && !isCurrent,
+    error: isCurrent ? resolved.error : '',
+  };
 }

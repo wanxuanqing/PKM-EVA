@@ -11,8 +11,11 @@ const topIdealsCache = new Map<string, Record<string, TopResponse>>();
 export function TopPokemon({ data }: { data: Catalog }) {
   const [category, setCategory] = useState<TopCategory | 'Max'>('GL');
   const [type, setType] = useState('All');
-  const [results, setResults] = useState<Record<string, TopResponse>>({});
-  const [error, setError] = useState('');
+  const [asyncState, setAsyncState] = useState<{
+    key: string;
+    results: Record<string, TopResponse>;
+    error: string;
+  }>({ key: '', results: {}, error: '' });
   const workerRef = useRef<Worker | null>(null);
   const serial = useRef(0);
   const entries = useMemo(
@@ -34,6 +37,7 @@ export function TopPokemon({ data }: { data: Catalog }) {
         .sort(),
     [data],
   );
+  const cacheKey = category === 'GL' || category === 'UL' ? `${data.version}:${category}` : '';
   useEffect(() => {
     return () => {
       workerRef.current?.terminate();
@@ -42,18 +46,9 @@ export function TopPokemon({ data }: { data: Catalog }) {
   }, []);
   useEffect(() => {
     const requestId = ++serial.current;
-    setError('');
-    if (category === 'Raid' || category === 'ML' || category === 'Max') {
-      setResults({});
-      return;
-    }
-    const cacheKey = `${data.version}:${category}`;
+    if (!cacheKey || (category !== 'GL' && category !== 'UL')) return;
     const cached = topIdealsCache.get(cacheKey);
-    if (cached && entries.every((e) => e.species.id in cached)) {
-      setResults(cached);
-      return;
-    }
-    setResults(cached ?? {});
+    if (cached && entries.every((e) => e.species.id in cached)) return;
     if (!workerRef.current) {
       workerRef.current = new Worker(new URL('../worker/top.worker.ts', import.meta.url), {
         type: 'module',
@@ -62,15 +57,20 @@ export function TopPokemon({ data }: { data: Catalog }) {
     const worker = workerRef.current;
     worker.onmessage = (event: MessageEvent<TopBatchResponse>) => {
       if (event.data.id !== serial.current) return;
-      setResults((old) => {
-        const next = { ...old };
+      setAsyncState((old) => {
+        const base = old.key === cacheKey ? old.results : (topIdealsCache.get(cacheKey) ?? {});
+        const next = { ...base };
         for (const item of event.data.batch) next[item.id] = item;
         if (event.data.done) topIdealsCache.set(cacheKey, next);
-        return next;
+        return { key: cacheKey, results: next, error: '' };
       });
     };
     worker.onerror = () =>
-      setError('Ideal IV calculations could not start. Reopen this tab to retry.');
+      setAsyncState({
+        key: cacheKey,
+        results: {},
+        error: 'Ideal IV calculations could not start. Reopen this tab to retry.',
+      });
     const request: TopRequest = {
       id: requestId,
       version: data.version,
@@ -79,7 +79,13 @@ export function TopPokemon({ data }: { data: Catalog }) {
       cpm: data.cpm,
     };
     worker.postMessage(request);
-  }, [entries, category, data]);
+  }, [entries, category, cacheKey, data]);
+  const results = !cacheKey
+    ? {}
+    : asyncState.key === cacheKey
+      ? asyncState.results
+      : (topIdealsCache.get(cacheKey) ?? {});
+  const error = asyncState.key === cacheKey ? asyncState.error : '';
   return (
     <section className="top-pokemon" aria-labelledby="top-title">
       <span className="eyebrow">BUILD YOUR COLLECTION</span>

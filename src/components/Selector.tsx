@@ -94,6 +94,8 @@ export function Selector({
       </div>
       {open && query.trim() && (
         <div className="search-popover">
+          {/* WAI-ARIA 1.2 combobox pattern: keyboard navigation lives on the combobox input above. */}
+          {/* oxlint-disable jsx-a11y/no-noninteractive-element-to-interactive-role, jsx-a11y/click-events-have-key-events */}
           <ul role="listbox" id={`${id}-options`} aria-label="Matching Pokémon">
             {results.map((p, i) => (
               <li
@@ -110,6 +112,7 @@ export function Selector({
               </li>
             ))}
           </ul>
+          {/* oxlint-enable jsx-a11y/no-noninteractive-element-to-interactive-role, jsx-a11y/click-events-have-key-events */}
           {!results.length && (
             <p className="empty-search">
               No matches. Try a species name, Pokédex number, or a form such as “Alolan”.

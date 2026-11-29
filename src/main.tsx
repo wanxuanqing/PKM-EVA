@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadCatalog } from './lib/data';
 import type { Catalog } from './types';
 import './styles.css';
@@ -21,7 +22,9 @@ function Bootstrap() {
     };
   }, []);
   return data ? (
-    <App data={data} />
+    <ErrorBoundary>
+      <App data={data} />
+    </ErrorBoundary>
   ) : (
     <main className="boot-screen">
       <span className="eyebrow">PKM—EVA</span>

@@ -1,0 +1,557 @@
+@media (min-width: 1020px) {
+  .input-column {
+    position: sticky;
+    top: 20px;
+  }
+  .results-column {
+    padding-top: 1px;
+  }
+}
+@media (max-width: 1000px) {
+  .header-note {
+    display: none;
+  }
+  .header-inner {
+    justify-content: space-between;
+  }
+  .hero {
+    align-items: flex-start;
+  }
+  .catalog-note {
+    max-width: 200px;
+    margin-top: 43px;
+    line-height: 1.6;
+  }
+  .assessment-layout {
+    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+    gap: 22px;
+  }
+  .input-card {
+    padding: 20px;
+  }
+  .main-shell,
+  .header-inner {
+    padding-left: 25px;
+    padding-right: 25px;
+  }
+  .target-title {
+    flex-wrap: wrap;
+  }
+  .card-metrics {
+    gap: 10px;
+    grid-template-columns: 1.2fr 0.9fr 1fr;
+  }
+  .percentile-metric strong {
+    font-size: 29px;
+  }
+  .card-metrics b {
+    font-size: 18px;
+  }
+  .card-metrics b.ideal-ivs {
+    font-size: 14px;
+  }
+  .options-heading > span {
+    display: none;
+  }
+  .verdict {
+    padding: 21px 18px;
+    gap: 12px;
+  }
+  .verdict-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .verdict-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .verdict h2 {
+    font-size: 18px;
+  }
+  .result-card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .role-filters button {
+    padding: 0 11px;
+    gap: 5px;
+  }
+  .saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .header-inner {
+    min-height: 77px;
+    padding: 0 22px;
+    gap: 16px;
+  }
+  .site-header nav {
+    gap: 2px;
+  }
+  .site-header nav button {
+    padding: 0 11px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 9px;
+  }
+  .brand svg {
+    width: 31px;
+    height: 31px;
+  }
+  .brand small {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .main-shell {
+    padding: 0 22px;
+  }
+  .hero {
+    padding: 35px 0 29px;
+  }
+  .hero h1 {
+    font-size: 43px;
+    letter-spacing: -2px;
+    margin: 12px 0;
+  }
+  .hero p {
+    font-size: 14px;
+    line-height: 1.85;
+  }
+  .hero .eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+  }
+  .catalog-note {
+    display: none;
+  }
+  .assessment-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .input-card {
+    padding: 23px;
+    border-radius: 14px;
+  }
+  .input-column {
+    position: static;
+  }
+  .input-card > .section-label {
+    margin-bottom: 20px;
+  }
+  .selected-mon h2 {
+    font-size: 26px;
+  }
+  .search-wrap input {
+    font-size: 16px;
+  }
+  .search-wrap {
+    min-height: 50px;
+  }
+  .form-select select {
+    font-size: 14px;
+  }
+  .selected-mon {
+    margin-top: 23px;
+    margin-bottom: 18px;
+  }
+  .field-label {
+    font-size: 14px;
+  }
+  .iv-section {
+    padding-top: 20px;
+  }
+  .label-row h3 {
+    font-size: 14px;
+  }
+  .iv-field label {
+    font-size: 13px;
+  }
+  .iv-field input {
+    font-size: 31px;
+    height: 61px;
+  }
+  .iv-fields {
+    gap: 14px;
+  }
+  .paste-row input {
+    font-size: 14px;
+  }
+  .paste-row button {
+    font-size: 14px;
+  }
+  .overall-row {
+    font-size: 13px;
+    padding: 12px 14px;
+  }
+  .overall-row b {
+    font-size: 15px;
+  }
+  .settings-details > summary {
+    font-size: 14px;
+    min-height: 51px;
+  }
+  .example-note {
+    font-size: 13px;
+    margin-bottom: 19px;
+  }
+  .settings-grid label,
+  .stack-label {
+    font-size: 14px;
+  }
+  .settings-grid input,
+  .stack-label input,
+  .stack-label select {
+    font-size: 16px;
+  }
+  .check-row {
+    font-size: 14px;
+    padding: 5px 0;
+  }
+  .check-row small {
+    font-size: 13px;
+  }
+  .small-note {
+    font-size: 13px;
+  }
+  .device-note {
+    margin-bottom: 0;
+    font-size: 12px;
+  }
+  .result-section-label {
+    margin-bottom: 16px;
+  }
+  .section-label h2 {
+    font-size: 14px;
+  }
+  .save-button {
+    font-size: 14px;
+  }
+  .verdict {
+    padding: 22px 20px;
+    gap: 15px;
+  }
+  .verdict-icon {
+    height: 40px;
+    width: 40px;
+  }
+  .verdict-label {
+    font-size: 13px;
+  }
+  .verdict h2 {
+    font-size: 20px;
+    margin: 8px 0;
+  }
+  .verdict p {
+    font-size: 14px;
+    line-height: 1.9;
+  }
+  .options-heading {
+    margin-top: 27px;
+  }
+  .options-heading h2 {
+    font-size: 14px;
+  }
+  .options-heading > span {
+    display: block;
+    font-size: 11px;
+  }
+  .role-filters {
+    gap: 7px;
+    margin-bottom: 16px;
+  }
+  .role-filters button {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 0 15px;
+    gap: 7px;
+  }
+  .role-filters button > span {
+    font-size: 12px;
+  }
+  .result-card {
+    padding: 21px 21px 0;
+  }
+  .league-badge {
+    font-size: 12px;
+  }
+  .species-rank {
+    font-size: 12px;
+  }
+  .target-title {
+    gap: 11px;
+    margin-top: 18px;
+    margin-bottom: 23px;
+  }
+  .target-title h3 {
+    font-size: 23px;
+  }
+  .target-path {
+    font-size: 10px;
+  }
+  .status-pill {
+    font-size: 11px;
+  }
+  .card-metrics {
+    grid-template-columns: 1.3fr 0.9fr 1fr;
+    gap: 12px;
+  }
+  .metric-label {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .percentile-metric strong {
+    font-size: 35px;
+  }
+  .card-metrics b {
+    font-size: 22px;
+  }
+  .card-metrics b.ideal-ivs {
+    font-size: 17px;
+  }
+  .pool-size {
+    font-size: 12px;
+  }
+  .result-details > summary {
+    font-size: 13px;
+    min-height: 48px;
+  }
+  .detail-content {
+    font-size: 14px;
+  }
+  .detail-grid span {
+    font-size: 12px;
+  }
+  .detail-grid b {
+    font-size: 14px;
+  }
+  .inline-warning {
+    font-size: 13px;
+  }
+  .source-line {
+    font-size: 12px;
+  }
+  .help-card > summary {
+    font-size: 13px;
+    min-height: 53px;
+  }
+  .help-card p {
+    font-size: 14px;
+  }
+  .coverage-details {
+    font-size: 13px;
+  }
+  .source-cards {
+    grid-template-columns: 1fr;
+  }
+  .paper {
+    padding: 20px;
+  }
+  .page-panel > h1 {
+    font-size: 32px;
+    line-height: 1.2;
+  }
+  .data-stats {
+    padding: 19px;
+    gap: 13px;
+  }
+  .data-stats strong {
+    font-size: 25px;
+  }
+  .data-stats span {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .paper p,
+  .paper li,
+  .paper dd {
+    font-size: 14px;
+  }
+  .saved-grid {
+    grid-template-columns: 1fr;
+  }
+  .saved-card h2 {
+    font-size: 23px;
+  }
+  .source-cards h3 {
+    font-size: 14px;
+  }
+  .source-cards p {
+    font-size: 13px;
+  }
+  footer {
+    font-size: 12px;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 15px;
+  }
+  footer > span:last-child {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  footer button {
+    font-size: 12px;
+  }
+  .toast {
+    font-size: 14px;
+    bottom: 15px;
+  }
+  .field-error {
+    font-size: 14px;
+  }
+  .recent > span {
+    font-size: 12px;
+  }
+  .recent button {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .phone-break {
+    display: block;
+  }
+}
+@media (max-width: 430px) {
+  .header-inner {
+    padding: 0 16px;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 15px;
+    gap: 8px;
+    letter-spacing: 0.7px;
+  }
+  .brand svg {
+    width: 29px;
+    height: 29px;
+  }
+  .brand small {
+    font-size: 8px;
+    letter-spacing: 0.9px;
+  }
+  .site-header nav button {
+    font-size: 13px;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .nav-count {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .site-header nav button.active:after {
+    left: 9px;
+    right: 9px;
+  }
+  .main-shell {
+    padding: 0 16px;
+  }
+  .hero {
+    padding: 29px 2px 25px;
+  }
+  .hero h1 {
+    font-size: 39px;
+  }
+  .hero p {
+    font-size: 14px;
+  }
+  .hero .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.1px;
+  }
+  .input-card {
+    padding: 21px 19px;
+  }
+  .iv-fields {
+    gap: 11px;
+  }
+  .result-card {
+    padding: 18px 16px 0;
+  }
+  .target-title h3 {
+    font-size: 22px;
+  }
+  .target-title {
+    flex-wrap: wrap;
+  }
+  .card-metrics {
+    gap: 10px;
+    grid-template-columns: 1.24fr 0.92fr 1fr;
+  }
+  .percentile-metric strong {
+    font-size: 31px;
+  }
+  .percentile-metric strong small {
+    font-size: 14px;
+  }
+  .card-metrics b {
+    font-size: 21px;
+  }
+  .card-metrics b.ideal-ivs {
+    font-size: 15px;
+  }
+  .metric-label {
+    font-size: 11px;
+  }
+  .status-pill {
+    font-size: 10px;
+    padding: 5px;
+  }
+  .verdict {
+    padding: 21px 17px;
+    gap: 12px;
+  }
+  .verdict h2 {
+    font-size: 18px;
+  }
+  .verdict-icon {
+    width: 33px;
+    height: 33px;
+  }
+  .verdict-icon svg {
+    width: 22px;
+  }
+  .verdict p {
+    font-size: 13px;
+  }
+  .role-filters {
+    gap: 6px;
+  }
+  .role-filters button {
+    padding: 0 12px;
+    font-size: 13px;
+    gap: 6px;
+    flex: 1;
+  }
+  .options-heading > span {
+    font-size: 10px;
+  }
+  .section-hint {
+    font-size: 11px;
+  }
+  .data-stats {
+    gap: 9px;
+    padding: 15px;
+  }
+  .data-stats strong {
+    font-size: 23px;
+  }
+  .page-panel {
+    padding-top: 31px;
+  }
+  .page-panel > h1 {
+    font-size: 30px;
+  }
+  .update-notice {
+    font-size: 13px;
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

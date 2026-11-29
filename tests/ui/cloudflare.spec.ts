@@ -53,8 +53,23 @@ test('Cloudflare HTML redirects survive repeat visits, reopening and offline use
     await expect(page.getByText('Ready for offline use', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    const saved = await page.evaluate(() => localStorage.getItem('pkm-eva:saved'));
-    expect(saved).not.toBeNull();
+    const readSavedIdb = async (targetPage: typeof page) =>
+      targetPage.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const req = indexedDB.open('pkm-eva-calculations', 3);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const rec = await new Promise<{ value?: unknown } | undefined>((resolve, reject) => {
+          const req = db.transaction('library').objectStore('library').get('saved');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return JSON.stringify(rec?.value ?? null);
+      });
+    await expect.poll(() => readSavedIdb(page)).not.toBe('null');
+    const saved = await readSavedIdb(page);
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller)
@@ -79,7 +94,7 @@ test('Cloudflare HTML redirects survive repeat visits, reopening and offline use
     await expect(
       reopened.getByRole('article', { name: 'Dusclops Great League', exact: true }),
     ).toContainText('#78');
-    expect(await reopened.evaluate(() => localStorage.getItem('pkm-eva:saved'))).toBe(saved);
+    expect(await readSavedIdb(reopened)).toBe(saved);
     await reopened.close();
   } finally {
     await context.setOffline(false);
