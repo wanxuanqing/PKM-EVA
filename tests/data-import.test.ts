@@ -153,6 +153,35 @@ it('includes the new Mega Chandelure with a sourced ordinary-to-temporary path',
   );
 });
 
+it('includes the debuted Mega Clefable with its Fairy SS raid role, artwork, and ordinary-to-temporary path', () => {
+  const data = JSON.parse(readFileSync('public' + pointer.file, 'utf8')) as Catalog;
+  const base = data.species.find((p) => p.id === 'clefable')!;
+  const mega = data.species.find((p) => p.id === 'clefable_mega')!;
+  expect(mega.baseStats).toEqual({ atk: 253, def: 205, hp: 216 });
+  expect(mega.types.sort()).toEqual(['fairy', 'flying']);
+  expect(mega.temporary).toBe(true);
+  expect(mega.eligible).toEqual({ GL: false, UL: false, ML: false });
+  expect(base.evolutions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        to: mega.id,
+        kind: 'temporary',
+        source: 'https://pokemongo.com/news/clefable-super-mega-raid-day-2026',
+      }),
+    ]),
+  );
+  expect(mega.raid.flatMap((r) => r.moveSets ?? [])).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'fairy',
+        tier: 'SS',
+        charged: expect.objectContaining({ name: 'Moonblast+' }),
+      }),
+    ]),
+  );
+  expect(data.artwork?.forms.clefable_mega?.url).toMatch(/\/10278\.png$/);
+});
+
 it('includes Wild Area regional debuts with exact-form PvP ranks and no invented Goomy regional route', () => {
   const data = JSON.parse(readFileSync('public' + pointer.file, 'utf8')) as Catalog;
   const byId = new Map(data.species.map((p) => [p.id, p]));

@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-21",
+  "version": "2026-11-28",
   "genderAliases": {
     "pikachu_5th_anniversary": "pikachu_flying_5th_anniv",
     "pikachu_flying": "pikachu_flying_01",
@@ -88,7 +88,8 @@
     "polteageist": "Select Phony or Antique for the source-listed raid rating and moves. This shared battle record does not identify your copy’s form.",
     "chandelure_mega": "Mega Chandelure debuted October 31, 2026. This rating applies while Mega Evolved; Ominous Wind+ scales with Mega Level.",
     "sliggoo_hisuian": "Debuted November 6, 2026 at the in-person GO Wild Area events. Evolve Hisuian Sliggoo with 100 Goomy Candy. Ordinary Goomy is not a verified route to this regional form. Rankings and moves are specific to the Hisuian form.",
-    "goodra_hisuian": "Debuted November 6, 2026 through evolution of Hisuian Sliggoo. Rankings and moves are specific to the Hisuian form; regular Goodra rankings do not apply."
+    "goodra_hisuian": "Debuted November 6, 2026 through evolution of Hisuian Sliggoo. Rankings and moves are specific to the Hisuian form; regular Goodra rankings do not apply.",
+    "clefable_mega": "Mega Clefable debuted November 28, 2026. This rating applies while Mega Evolved; Moonblast+ scales with Mega Level."
   },
   "extraEdges": [
     {
@@ -213,6 +214,17 @@
       "kind": "evolution",
       "requirements": ["100 Goomy Candy", "Requires Hisuian Sliggoo"],
       "source": "https://pokemongo.com/gowildarea/sendai/gameplay"
+    },
+    {
+      "from": "clefable",
+      "to": "clefable_mega",
+      "kind": "temporary",
+      "requirements": [
+        "Mega Evolution debuted November 28, 2026. Unlock Mega Evolution for this copy and meet the current Mega Energy or cooldown requirements.",
+        "Moonblast+ is available while Mega Evolved and gets stronger with Mega Level.",
+        "Mega Evolution is temporary and preserves this copy’s IVs."
+      ],
+      "source": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026"
     }
   ],
   "eventEdges": [
@@ -277,18 +289,14 @@
       "name": "Polteageist (Antique)"
     }
   ],
-  "sourceBackedEntries": ["minior_meteor", "minior_core", "sliggoo_hisuian", "goodra_hisuian"],
-  "deferredRaidForms": [
-    {
-      "id": "clefable_mega",
-      "name": "Mega Clefable",
-      "dex": 36,
-      "form": "Mega",
-      "availableFrom": "2026-11-28",
-      "source": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
-      "reason": "Official debut announced for November 28, 2026. Retained as upcoming source evidence; excluded from current recommendations."
-    }
+  "sourceBackedEntries": [
+    "minior_meteor",
+    "minior_core",
+    "sliggoo_hisuian",
+    "goodra_hisuian",
+    "clefable_mega"
   ],
+  "deferredRaidForms": [],
   "excludedMaxForms": [
     {
       "dex": 809,
@@ -309,6 +317,11 @@
       "date": "2026-11-06",
       "source": "https://pokemongo.com/gowildarea/sendai/gameplay",
       "note": "Official debut at the November 6–8, 2026 in-person GO Wild Area events. This documents the debut, not ongoing encounter availability."
+    },
+    "clefable_mega": {
+      "date": "2026-11-28",
+      "source": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
+      "note": "Official debut during Clefable Super Mega Raid Day on November 28, 2026. This documents the debut, not ongoing raid availability."
     }
   }
 }

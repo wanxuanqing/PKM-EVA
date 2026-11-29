@@ -1,0 +1,39 @@
+{
+  "reviewed": "2026-11-28",
+  "timezone": "America/Los_Angeles",
+  "sources": [
+    {
+      "url": "https://pokemongo.com/news",
+      "retrieved": "2026-11-29T05:58:59.000Z",
+      "sha256": "b81ddced2780e1add420ebcb0e5251b877bb6460995b3a9f920d217c53702cd2",
+      "decision": "Reviewed official Pokémon GO news for post-November-21 releases. Mega Clefable debuted November 28; other listed announcements are December 2026 upcoming events."
+    },
+    {
+      "url": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
+      "retrieved": "2026-11-29T05:58:59.000Z",
+      "sha256": "569854ff246982cbf5b76f45bd33a34121b7015bbe3ff53ef22e3a1fc9f047d8",
+      "decision": "Mega Clefable officially debuted during Clefable Super Mega Raid Day on November 28, 2026 with Moonblast+. Added clefable_mega with verified Fairy/Flying stats, Clefable temporary-evolution edge, Fairy SS-tier #2 raid recommendation, and PokéAPI artwork 10278.png."
+    },
+    {
+      "url": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+      "retrieved": "2026-11-29T06:03:18.000Z",
+      "decision": "Upcoming December 5, 2026 event (Shiny Gigantamax Inteleon debut). Gigantamax Inteleon is already supported in Max Battles; no new battle form required."
+    },
+    {
+      "url": "https://pokemongo.com/news/tropical-paradise-2026",
+      "retrieved": "2026-11-29T06:03:18.000Z",
+      "decision": "Upcoming December 7–9, 2026 event; not yet live at review."
+    },
+    {
+      "url": "https://pokemongo.com/news/pokemon-champions-celebration-event-2026",
+      "retrieved": "2026-11-29T06:03:18.000Z",
+      "decision": "Upcoming December 14–16, 2026 event; not yet live at review."
+    }
+  ],
+  "notes": [
+    "Catalog increased from 1,637 to 1,638 forms across 959 Pokédex species by adding clefable_mega; all 1,637 previous IDs and all 1,608 original CSV entries are retained.",
+    "PvPoke advanced to commit 797820327642f49deb8e9706492090ccac680bc7 (November 24, 2026); open GL/UL/ML top-100 rankings and moves are unchanged ahead of the December 1 Daydream Destinations GBL season.",
+    "GO Hub updated the Max Defenders tier list on November 28, 2026, moving Regice and Latias from A tier to B tier (qualifying defenders updated from 9 to 7).",
+    "Gigantamax Melmetal remains excluded pending verified GO exact-form debut evidence; Dynamax Melmetal remains supported."
+  ]
+}

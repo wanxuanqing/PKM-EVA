@@ -1,0 +1,1296 @@
+{
+  "dateLocal": "2026-11-28",
+  "timezone": "America/Los_Angeles",
+  "before": "2026-11-22-247a3868b291",
+  "after": "2026-11-29-429d29362e68",
+  "counts": {
+    "before": 1637,
+    "after": 1638,
+    "dexBefore": 959,
+    "dexAfter": 959,
+    "originalCsv": 1608
+  },
+  "added": [
+    {
+      "id": "clefable_mega",
+      "name": "Clefable (Mega)",
+      "dex": 36,
+      "stats": {
+        "atk": 253,
+        "def": 205,
+        "hp": 216
+      },
+      "types": ["fairy", "flying"],
+      "rankings": {},
+      "notes": [
+        "Mega Clefable debuted November 28, 2026. This rating applies while Mega Evolved; Moonblast+ scales with Mega Level.",
+        "Supplemental source-backed form or evolution stage absent from the original CSV; its release status is not inferred from simulator flags."
+      ],
+      "evolutions": [],
+      "raid": [
+        {
+          "tier": "strong",
+          "types": ["fairy"],
+          "evidence": "GO Hub role ratings: fairy SS (#2). General type roles, not a boss-specific simulation.",
+          "source": "https://db.pokemongohub.net/pokemon-list/best-per-type/fairy",
+          "reviewed": "2026-11-29",
+          "moves": ["fairy: Fairy Wind + Moonblast+"],
+          "moveSets": [
+            {
+              "type": "fairy",
+              "tier": "SS",
+              "rank": 2,
+              "fast": {
+                "name": "Fairy Wind",
+                "limited": false,
+                "url": "https://db.pokemongohub.net/move/350"
+              },
+              "charged": {
+                "name": "Moonblast+",
+                "limited": false,
+                "url": "https://db.pokemongohub.net/move/2003600"
+              },
+              "source": "https://db.pokemongohub.net/pokemon-list/best-per-type/fairy",
+              "retrieved": "2026-11-29T05:58:16.445Z",
+              "offType": false,
+              "mixedMoves": false,
+              "conditions": [
+                "GO Hub default Mega benchmark uses Super Max Level (1.3x, +2 levels); your copy may perform differently.",
+                "+ moves are available while Mega Evolved and get stronger with Mega Level."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [],
+  "pvp": {
+    "GL": {
+      "before": 100,
+      "after": 100,
+      "entered": [],
+      "left": [],
+      "rankChangesInCurrentTop100": [],
+      "moveChangesInCurrentTop100": []
+    },
+    "UL": {
+      "before": 100,
+      "after": 100,
+      "entered": [],
+      "left": [],
+      "rankChangesInCurrentTop100": [],
+      "moveChangesInCurrentTop100": []
+    },
+    "ML": {
+      "before": 100,
+      "after": 100,
+      "entered": [],
+      "left": [],
+      "rankChangesInCurrentTop100": [],
+      "moveChangesInCurrentTop100": []
+    }
+  },
+  "raids": {
+    "before": {
+      "forms": 243,
+      "roles": 361
+    },
+    "after": {
+      "forms": 240,
+      "roles": 355
+    },
+    "entered": [
+      {
+        "key": "clefable_mega:fairy",
+        "id": "clefable_mega",
+        "name": "Clefable (Mega)",
+        "type": "fairy",
+        "tier": "SS",
+        "rank": 2,
+        "fast": "Fairy Wind",
+        "fastLimited": false,
+        "charged": "Moonblast+",
+        "chargedLimited": false
+      }
+    ],
+    "left": [
+      {
+        "key": "absol:dark",
+        "id": "absol",
+        "name": "Absol",
+        "type": "dark",
+        "tier": "A",
+        "rank": 29,
+        "fast": "Snarl",
+        "fastLimited": false,
+        "charged": "Brutal Swing",
+        "chargedLimited": true
+      },
+      {
+        "key": "ampharos_mega:dark",
+        "id": "ampharos_mega",
+        "name": "Ampharos (Mega)",
+        "type": "dark",
+        "tier": "A",
+        "rank": 26,
+        "fast": "Volt Switch",
+        "fastLimited": false,
+        "charged": "Brutal Swing",
+        "chargedLimited": false
+      },
+      {
+        "key": "honchkrow_shadow:dark",
+        "id": "honchkrow_shadow",
+        "name": "Honchkrow (Shadow)",
+        "type": "dark",
+        "tier": "A",
+        "rank": 23,
+        "fast": "Snarl",
+        "fastLimited": false,
+        "charged": "Dark Pulse",
+        "chargedLimited": false
+      },
+      {
+        "key": "hoopa_unbound:dark",
+        "id": "hoopa_unbound",
+        "name": "Hoopa (Unbound)",
+        "type": "dark",
+        "tier": "A",
+        "rank": 27,
+        "fast": "Astonish",
+        "fastLimited": false,
+        "charged": "Dark Pulse",
+        "chargedLimited": false
+      },
+      {
+        "key": "incineroar:dark",
+        "id": "incineroar",
+        "name": "Incineroar",
+        "type": "dark",
+        "tier": "A",
+        "rank": 24,
+        "fast": "Snarl",
+        "fastLimited": false,
+        "charged": "Darkest Lariat",
+        "chargedLimited": false
+      },
+      {
+        "key": "sharpedo_mega:dark",
+        "id": "sharpedo_mega",
+        "name": "Sharpedo (Mega)",
+        "type": "dark",
+        "tier": "A",
+        "rank": 28,
+        "fast": "Bite",
+        "fastLimited": false,
+        "charged": "Crunch",
+        "chargedLimited": false
+      },
+      {
+        "key": "yveltal:dark",
+        "id": "yveltal",
+        "name": "Yveltal",
+        "type": "dark",
+        "tier": "A",
+        "rank": 25,
+        "fast": "Snarl",
+        "fastLimited": false,
+        "charged": "Dark Pulse",
+        "chargedLimited": false
+      }
+    ],
+    "changed": [
+      {
+        "before": {
+          "key": "absol_shadow:dark",
+          "id": "absol_shadow",
+          "name": "Absol (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 13,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": true
+        },
+        "after": {
+          "key": "absol_shadow:dark",
+          "id": "absol_shadow",
+          "name": "Absol (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 14,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": true
+        }
+      },
+      {
+        "before": {
+          "key": "blacephalon:fire",
+          "id": "blacephalon",
+          "name": "Blacephalon",
+          "type": "fire",
+          "tier": "S",
+          "rank": 6,
+          "fast": "Incinerate",
+          "fastLimited": false,
+          "charged": "Mind Blown",
+          "chargedLimited": true
+        },
+        "after": {
+          "key": "blacephalon:fire",
+          "id": "blacephalon",
+          "name": "Blacephalon",
+          "type": "fire",
+          "tier": "S",
+          "rank": 5,
+          "fast": "Incinerate",
+          "fastLimited": false,
+          "charged": "Mind Blown",
+          "chargedLimited": true
+        }
+      },
+      {
+        "before": {
+          "key": "chandelure_mega:fire",
+          "id": "chandelure_mega",
+          "name": "Chandelure (Mega)",
+          "type": "fire",
+          "tier": "S",
+          "rank": 5,
+          "fast": "Fire Spin",
+          "fastLimited": false,
+          "charged": "Ominous Wind+",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "chandelure_mega:fire",
+          "id": "chandelure_mega",
+          "name": "Chandelure (Mega)",
+          "type": "fire",
+          "tier": "S",
+          "rank": 6,
+          "fast": "Fire Spin",
+          "fastLimited": false,
+          "charged": "Overheat",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "darkrai:dark",
+          "id": "darkrai",
+          "name": "Darkrai",
+          "type": "dark",
+          "tier": "A",
+          "rank": 9,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "darkrai:dark",
+          "id": "darkrai",
+          "name": "Darkrai",
+          "type": "dark",
+          "tier": "A",
+          "rank": 10,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "greninja_shadow:dark",
+          "id": "greninja_shadow",
+          "name": "Greninja (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 18,
+          "fast": "Feint Attack",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "greninja_shadow:dark",
+          "id": "greninja_shadow",
+          "name": "Greninja (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 19,
+          "fast": "Feint Attack",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "gyarados_mega:dark",
+          "id": "gyarados_mega",
+          "name": "Gyarados (Mega)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 15,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Crunch",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "gyarados_mega:dark",
+          "id": "gyarados_mega",
+          "name": "Gyarados (Mega)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 16,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Crunch",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "houndoom_shadow:dark",
+          "id": "houndoom_shadow",
+          "name": "Houndoom (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 19,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "houndoom_shadow:dark",
+          "id": "houndoom_shadow",
+          "name": "Houndoom (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 20,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "hydreigon:dark",
+          "id": "hydreigon",
+          "name": "Hydreigon",
+          "type": "dark",
+          "tier": "A",
+          "rank": 12,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": true
+        },
+        "after": {
+          "key": "hydreigon:dark",
+          "id": "hydreigon",
+          "name": "Hydreigon",
+          "type": "dark",
+          "tier": "A",
+          "rank": 13,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": true
+        }
+      },
+      {
+        "before": {
+          "key": "kingambit:dark",
+          "id": "kingambit",
+          "name": "Kingambit",
+          "type": "dark",
+          "tier": "A",
+          "rank": 20,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "kingambit:dark",
+          "id": "kingambit",
+          "name": "Kingambit",
+          "type": "dark",
+          "tier": "A",
+          "rank": 9,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Kowtow Cleave",
+          "chargedLimited": true
+        }
+      },
+      {
+        "before": {
+          "key": "muk_alolan_shadow:dark",
+          "id": "muk_alolan_shadow",
+          "name": "Muk (Alolan) (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 17,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "muk_alolan_shadow:dark",
+          "id": "muk_alolan_shadow",
+          "name": "Muk (Alolan) (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 18,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "salamence_mega:dark",
+          "id": "salamence_mega",
+          "name": "Salamence (Mega)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 10,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "salamence_mega:dark",
+          "id": "salamence_mega",
+          "name": "Salamence (Mega)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 11,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "salamence_shadow:dark",
+          "id": "salamence_shadow",
+          "name": "Salamence (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 11,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "salamence_shadow:dark",
+          "id": "salamence_shadow",
+          "name": "Salamence (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 12,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "tyranitar:dark",
+          "id": "tyranitar",
+          "name": "Tyranitar",
+          "type": "dark",
+          "tier": "A",
+          "rank": 14,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "tyranitar:dark",
+          "id": "tyranitar",
+          "name": "Tyranitar",
+          "type": "dark",
+          "tier": "A",
+          "rank": 15,
+          "fast": "Bite",
+          "fastLimited": false,
+          "charged": "Brutal Swing",
+          "chargedLimited": false
+        }
+      },
+      {
+        "before": {
+          "key": "weavile_shadow:dark",
+          "id": "weavile_shadow",
+          "name": "Weavile (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 16,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        },
+        "after": {
+          "key": "weavile_shadow:dark",
+          "id": "weavile_shadow",
+          "name": "Weavile (Shadow)",
+          "type": "dark",
+          "tier": "A",
+          "rank": 17,
+          "fast": "Snarl",
+          "fastLimited": false,
+          "charged": "Foul Play",
+          "chargedLimited": false
+        }
+      }
+    ]
+  },
+  "maxAttackers": {
+    "before": {
+      "forms": 67,
+      "roles": 87
+    },
+    "after": {
+      "forms": 67,
+      "roles": 87
+    },
+    "entered": [],
+    "left": [],
+    "changed": []
+  },
+  "maxTopFive": {
+    "before": {
+      "forms": 60,
+      "roles": 72
+    },
+    "after": {
+      "forms": 60,
+      "roles": 72
+    },
+    "entered": [],
+    "left": [],
+    "changed": []
+  },
+  "maxSupport": {
+    "before": {
+      "forms": 20,
+      "roles": 21
+    },
+    "after": {
+      "forms": 18,
+      "roles": 19
+    },
+    "entered": [],
+    "left": [
+      {
+        "key": "latias:max:dynamax:Defender",
+        "id": "latias:max:dynamax",
+        "name": "Dynamax Latias",
+        "role": "Defender",
+        "tier": "A",
+        "fastMoves": [
+          {
+            "name": "Dragon Breath",
+            "verified": true,
+            "limited": false,
+            "legacy": false
+          }
+        ],
+        "resistances": ["electric", "fighting", "fire", "grass", "psychic", "water"],
+        "notes": [
+          "General defender / charger tier. The best choice depends on the boss and its moves.",
+          "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+        ]
+      },
+      {
+        "key": "regice:max:dynamax:Defender",
+        "id": "regice:max:dynamax",
+        "name": "Dynamax Regice",
+        "role": "Defender",
+        "tier": "A",
+        "fastMoves": [
+          {
+            "name": "Lock-On",
+            "verified": true,
+            "limited": false,
+            "legacy": false
+          }
+        ],
+        "resistances": ["ice"],
+        "notes": [
+          "General defender / charger tier. The best choice depends on the boss and its moves.",
+          "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+        ]
+      }
+    ],
+    "changed": [
+      {
+        "before": {
+          "key": "zamazenta_crowned_shield:max:crowned_shield:Defender",
+          "id": "zamazenta_crowned_shield:max:crowned_shield",
+          "name": "Crowned Shield Zamazenta",
+          "role": "Defender",
+          "tier": "S",
+          "fastMoves": [
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "dark",
+            "dragon",
+            "grass",
+            "ice",
+            "normal",
+            "steel",
+            "poison",
+            "bug",
+            "rock"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "zamazenta_crowned_shield:max:crowned_shield:Defender",
+          "id": "zamazenta_crowned_shield:max:crowned_shield",
+          "name": "Crowned Shield Zamazenta",
+          "role": "Defender",
+          "tier": "S",
+          "fastMoves": [
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "poison",
+            "bug",
+            "rock",
+            "normal",
+            "grass",
+            "ice",
+            "dragon",
+            "dark",
+            "steel"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "zacian_crowned_sword:max:crowned_sword:Defender",
+          "id": "zacian_crowned_sword:max:crowned_sword",
+          "name": "Crowned Sword Zacian",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "dark",
+            "fairy",
+            "grass",
+            "flying",
+            "normal",
+            "ice",
+            "poison",
+            "psychic",
+            "rock",
+            "bug",
+            "dragon"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "zacian_crowned_sword:max:crowned_sword:Defender",
+          "id": "zacian_crowned_sword:max:crowned_sword",
+          "name": "Crowned Sword Zacian",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "dragon",
+            "bug",
+            "normal",
+            "grass",
+            "ice",
+            "poison",
+            "flying",
+            "psychic",
+            "rock",
+            "dark",
+            "fairy"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "dialga:max:dynamax:Defender",
+          "id": "dialga:max:dynamax",
+          "name": "Dynamax Dialga",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Dragon Breath",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "water",
+            "grass",
+            "electric",
+            "normal",
+            "flying",
+            "poison",
+            "bug",
+            "rock",
+            "psychic",
+            "steel"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "dialga:max:dynamax:Defender",
+          "id": "dialga:max:dynamax",
+          "name": "Dynamax Dialga",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Dragon Breath",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "grass",
+            "poison",
+            "normal",
+            "water",
+            "electric",
+            "flying",
+            "psychic",
+            "bug",
+            "rock",
+            "steel"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "melmetal:max:dynamax:Defender",
+          "id": "melmetal:max:dynamax",
+          "name": "Dynamax Melmetal",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Thunder Shock",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "fairy",
+            "dragon",
+            "grass",
+            "ice",
+            "normal",
+            "flying",
+            "poison",
+            "bug",
+            "rock",
+            "psychic",
+            "steel"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "melmetal:max:dynamax:Defender",
+          "id": "melmetal:max:dynamax",
+          "name": "Dynamax Melmetal",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Thunder Shock",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "poison",
+            "normal",
+            "grass",
+            "ice",
+            "flying",
+            "psychic",
+            "bug",
+            "rock",
+            "dragon",
+            "steel",
+            "fairy"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "metagross:max:dynamax:Defender",
+          "id": "metagross:max:dynamax",
+          "name": "Dynamax Metagross",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Fury Cutter",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Shadow Claw",
+              "verified": true,
+              "limited": true,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "dragon",
+            "flying",
+            "fairy",
+            "grass",
+            "ice",
+            "normal",
+            "rock",
+            "steel",
+            "poison",
+            "psychic"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "metagross:max:dynamax:Defender",
+          "id": "metagross:max:dynamax",
+          "name": "Dynamax Metagross",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Fury Cutter",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Shadow Claw",
+              "verified": true,
+              "limited": true,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "poison",
+            "psychic",
+            "normal",
+            "grass",
+            "ice",
+            "flying",
+            "rock",
+            "dragon",
+            "steel",
+            "fairy"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "regirock:max:dynamax:Defender",
+          "id": "regirock:max:dynamax",
+          "name": "Dynamax Regirock",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Lock-On",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": ["normal", "poison", "fire", "flying"],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "regirock:max:dynamax:Defender",
+          "id": "regirock:max:dynamax",
+          "name": "Dynamax Regirock",
+          "role": "Defender",
+          "tier": "A",
+          "fastMoves": [
+            {
+              "name": "Lock-On",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": ["normal", "fire", "poison", "flying"],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      },
+      {
+        "before": {
+          "key": "registeel:max:dynamax:Defender",
+          "id": "registeel:max:dynamax",
+          "name": "Dynamax Registeel",
+          "role": "Defender",
+          "tier": "S",
+          "fastMoves": [
+            {
+              "name": "Lock-On",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "fairy",
+            "dragon",
+            "grass",
+            "ice",
+            "normal",
+            "flying",
+            "poison",
+            "bug",
+            "rock",
+            "psychic",
+            "steel"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        },
+        "after": {
+          "key": "registeel:max:dynamax:Defender",
+          "id": "registeel:max:dynamax",
+          "name": "Dynamax Registeel",
+          "role": "Defender",
+          "tier": "S",
+          "fastMoves": [
+            {
+              "name": "Lock-On",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            },
+            {
+              "name": "Metal Claw",
+              "verified": true,
+              "limited": false,
+              "legacy": false
+            }
+          ],
+          "resistances": [
+            "poison",
+            "normal",
+            "grass",
+            "ice",
+            "flying",
+            "psychic",
+            "bug",
+            "rock",
+            "dragon",
+            "steel",
+            "fairy"
+          ],
+          "notes": [
+            "General defender / charger tier. The best choice depends on the boss and its moves.",
+            "Use the recommended fast move to charge the Max Meter. Unlock and level Max Guard when using this copy to tank during the Max phase."
+          ]
+        }
+      }
+    ]
+  },
+  "baseStatChanges": [],
+  "sources": [
+    {
+      "id": "input-csv",
+      "date": "2026-09-27",
+      "retrieved": "2026-11-29T06:02:49.409Z",
+      "url": "Pokemon_GO_full_alphabetical_catalog_2026-09-27.csv"
+    },
+    {
+      "id": "pvpoke",
+      "commit": "797820327642f49deb8e9706492090ccac680bc7",
+      "date": "2026-11-24T16:02:44Z",
+      "retrieved": "2026-11-29T06:01:44.305Z",
+      "url": "https://github.com/pvpoke/pvpoke/tree/797820327642f49deb8e9706492090ccac680bc7"
+    },
+    {
+      "id": "go-gamemaster",
+      "commit": "8e227be44f288d34463e23bf04e9b564d3c16f79",
+      "date": "2026-08-29T12:08:01Z",
+      "retrieved": "2026-11-22T05:51:38.966Z",
+      "url": "https://github.com/PokeMiners/game_masters/tree/8e227be44f288d34463e23bf04e9b564d3c16f79"
+    },
+    {
+      "id": "gohub-raids",
+      "retrieved": "2026-11-29T06:02:49.409Z",
+      "url": "https://db.pokemongohub.net/best/attackers-per-type"
+    },
+    {
+      "id": "manual-rules",
+      "date": "2026-11-28",
+      "retrieved": "2026-11-29T06:02:49.409Z",
+      "url": "data/manual-rules.json"
+    },
+    {
+      "id": "gohub-moves",
+      "retrieved": "2026-11-29T06:02:49.409Z",
+      "url": "https://db.pokemongohub.net/"
+    },
+    {
+      "id": "gohub-max",
+      "retrieved": "2026-11-29T06:02:19.418Z",
+      "url": "https://db.pokemongohub.net/best/dynamax-attackers-per-type"
+    },
+    {
+      "id": "gohub-max-defender",
+      "date": "2026-11-28T12:20:07+00:00",
+      "retrieved": "2026-11-29T06:02:49.296Z",
+      "url": "https://pokemongohub.net/post/guide/max-defenders-tier-list/"
+    },
+    {
+      "id": "gohub-max-healer",
+      "date": "2026-11-28T08:55:29+00:00",
+      "retrieved": "2026-11-29T06:02:49.409Z",
+      "url": "https://pokemongohub.net/post/guide/max-healers-tier-list-june-2025/"
+    },
+    {
+      "id": "gohub-max-capability",
+      "retrieved": "2026-11-29T06:02:50.582Z",
+      "url": "https://pokemongohub.net/post/guide/max-attackers-tier-list/"
+    }
+  ],
+  "gym": {
+    "before": 18,
+    "after": 18,
+    "entered": [],
+    "left": [],
+    "tiers": [
+      {
+        "id": "blissey",
+        "name": "Blissey",
+        "before": "SS",
+        "after": "SS"
+      },
+      {
+        "id": "chansey",
+        "name": "Chansey",
+        "before": "S",
+        "after": "S"
+      },
+      {
+        "id": "snorlax",
+        "name": "Snorlax",
+        "before": "S",
+        "after": "S"
+      },
+      {
+        "id": "dondozo",
+        "name": "Dondozo",
+        "before": "S",
+        "after": "S"
+      },
+      {
+        "id": "umbreon",
+        "name": "Umbreon",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "avalugg",
+        "name": "Avalugg",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "avalugg_hisuian",
+        "name": "Hisuian Avalugg",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "melmetal",
+        "name": "Melmetal",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "ursaluna",
+        "name": "Ursaluna",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "goodra",
+        "name": "Goodra",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "mandibuzz",
+        "name": "Mandibuzz",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "steelix",
+        "name": "Steelix",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "lapras",
+        "name": "Lapras",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "coalossal",
+        "name": "Coalossal",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "garganacl",
+        "name": "Garganacl",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "rhyperior",
+        "name": "Rhyperior",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "milotic",
+        "name": "Milotic",
+        "before": "A",
+        "after": "A"
+      },
+      {
+        "id": "slaking",
+        "name": "Slaking",
+        "before": "A",
+        "after": "A"
+      }
+    ]
+  },
+  "cpMultipliersChanged": false,
+  "deferredRaids": []
+}
