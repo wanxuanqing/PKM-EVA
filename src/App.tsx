@@ -1,16 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Catalog, CollectionFlags, Settings, Species } from './types';
 import { overallIV, parseIVs, validLevel } from './lib/calculator';
 import { copyGender, optionsFor, reachable, recommendation } from './lib/assessment';
-import {
-  loadLegacyLocal,
-  loadLocal,
-  loadSavedLibrary,
-  removeLocal,
-  saveLocal,
-  saveSavedLibrary,
-} from './lib/storage';
-import { formatHashRoute, parseHashRoute, type PageTab } from './lib/hashRoute';
+import { loadLocal, saveLocal } from './lib/storage';
 import { Selector } from './components/Selector';
 import { BrandMark, Icon } from './components/Icon';
 import { ResultCard } from './components/ResultCard';
@@ -24,12 +16,9 @@ import type { ScannedApplyPayload } from './components/scanner/scannerHelpers';
 import { useServiceWorker } from './hooks/useServiceWorker';
 import { useCalculatorWorker } from './hooks/useCalculatorWorker';
 import { useLibraryEvaluator } from './hooks/useLibraryEvaluator';
-import {
-  entryDedupeKey,
-  MAX_LIBRARY_ENTRIES,
-  sanitizeLibraryEntries,
-  type LibraryEntry,
-} from './lib/library';
+import { useHashRoute } from './hooks/useHashRoute';
+import { useSavedLibrary } from './hooks/useSavedLibrary';
+import type { LibraryEntry } from './lib/library';
 
 const DataPanel = lazy(() =>
   import('./components/DataPanel').then((m) => ({ default: m.DataPanel })),
@@ -40,8 +29,6 @@ const TopPokemon = lazy(() =>
 const SavedPanel = lazy(() =>
   import('./components/SavedPanel').then((m) => ({ default: m.SavedPanel })),
 );
-
-type Saved = LibraryEntry;
 
 const defaults: Settings = {
   maxLevel: 50,
@@ -80,11 +67,7 @@ function initialSettings(): Settings {
 }
 export default function App({ data }: { data: Catalog }) {
   const byId = useMemo(() => new Map(data.species.map((p) => [p.id, p])), [data]);
-  const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
-  const [page, setPage] = useState<PageTab>(initialRoute.page);
-  const [selectedId, setSelectedId] = useState(() =>
-    initialRoute.speciesId && byId.has(initialRoute.speciesId) ? initialRoute.speciesId : 'duskull',
-  );
+  const { page, setPage, selectedId, setSelectedId } = useHashRoute(byId);
   const [fields, setFields] = useState(['1', '12', '13']);
   const [edited, setEdited] = useState(false);
   const [settings, setSettings] = useState<Settings>(initialSettings);
@@ -96,20 +79,17 @@ export default function App({ data }: { data: Catalog }) {
     const r = loadLocal<unknown>('recent', ['duskull']);
     return Array.isArray(r) ? r.filter((x) => typeof x === 'string').slice(0, 6) : ['duskull'];
   });
-  const [initialSaved] = useState<{ entries: Saved[]; hadLegacy: boolean }>(() => {
-    const legacy = loadLegacyLocal<unknown>('saved');
-    if (legacy !== null) {
-      return { entries: sanitizeLibraryEntries(legacy), hadLegacy: true };
-    }
-    return { entries: [], hadLegacy: false };
-  });
-  const [saved, setSaved] = useState<Saved[]>(initialSaved.entries);
-  const savedRef = useRef<Saved[]>(initialSaved.entries);
-  const userMutatedSavedRef = useRef(false);
-  const didMountRouteRef = useRef(false);
-  const fromHashNavRef = useRef(false);
   const [toast, setToast] = useState('');
   const [filter, setFilter] = useState('All');
+  const {
+    saved,
+    addEntry: saveEntryToLibrary,
+    addBatch: addToLibrary,
+    updateEntry: updateSavedEntry,
+    removeEntry: removeSaved,
+    removeBulk: removeSavedBulk,
+  } = useSavedLibrary(setToast);
+
   const selected = byId.get(selectedId) ?? data.species[0];
   const ivs = useMemo(() => parseIVs(fields.join('/')), [fields]);
   const levelValid = currentLevel === '' || validLevel(Number(currentLevel));
@@ -157,80 +137,6 @@ export default function App({ data }: { data: Catalog }) {
     : null;
 
   useEffect(() => {
-    savedRef.current = saved;
-  }, [saved]);
-
-  // Hydrate saved library from IndexedDB (or migrate legacy localStorage entries once).
-  useEffect(() => {
-    let live = true;
-    if (initialSaved.hadLegacy) {
-      void saveSavedLibrary(initialSaved.entries).then((ok) => {
-        if (ok) removeLocal('saved');
-      });
-      return () => {
-        live = false;
-      };
-    }
-    void loadSavedLibrary<unknown>().then((stored) => {
-      if (!live || !stored) return;
-      const hydrated = sanitizeLibraryEntries(stored);
-      if (!hydrated.length) return;
-      if (!userMutatedSavedRef.current) {
-        savedRef.current = hydrated;
-        setSaved(hydrated);
-      } else {
-        const current = savedRef.current;
-        const seenIds = new Set(current.map((e) => e.id));
-        const merged = [...current, ...hydrated.filter((e) => !seenIds.has(e.id))].slice(
-          0,
-          MAX_LIBRARY_ENTRIES,
-        );
-        savedRef.current = merged;
-        setSaved(merged);
-        void saveSavedLibrary(merged);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [initialSaved]);
-
-  // Sync active tab & selected species with URL hash for Back/Forward and deep links.
-  useEffect(() => {
-    if (!didMountRouteRef.current) {
-      didMountRouteRef.current = true;
-      return;
-    }
-    if (fromHashNavRef.current) {
-      fromHashNavRef.current = false;
-      return;
-    }
-    const nextHash = formatHashRoute(page, selectedId);
-    if (window.location.hash !== nextHash) {
-      const nextUrl = nextHash || `${window.location.pathname}${window.location.search}`;
-      window.history.pushState(null, '', nextUrl);
-    }
-  }, [page, selectedId]);
-
-  useEffect(() => {
-    const onNavigate = () => {
-      const next = parseHashRoute(window.location.hash);
-      fromHashNavRef.current = true;
-      setPage(next.page);
-      if (next.page === 'assess') {
-        const targetId = next.speciesId && byId.has(next.speciesId) ? next.speciesId : 'duskull';
-        setSelectedId(targetId);
-      }
-    };
-    window.addEventListener('popstate', onNavigate);
-    window.addEventListener('hashchange', onNavigate);
-    return () => {
-      window.removeEventListener('popstate', onNavigate);
-      window.removeEventListener('hashchange', onNavigate);
-    };
-  }, [byId]);
-
-  useEffect(() => {
     saveLocal('preferences', {
       maxLevel: settings.maxLevel,
       bestBuddy: settings.bestBuddy,
@@ -246,12 +152,11 @@ export default function App({ data }: { data: Catalog }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  function persistSaved(next: Saved[], errorMessage: string) {
-    userMutatedSavedRef.current = true;
-    savedRef.current = next;
-    setSaved(next);
-    void saveSavedLibrary(next).then((ok) => {
-      if (!ok) setToast(errorMessage);
+  function rememberRecent(id: string) {
+    setRecent((prev) => {
+      const next = [id, ...prev.filter((r) => r !== id)].slice(0, 6);
+      saveLocal('recent', next);
+      return next;
     });
   }
 
@@ -262,10 +167,9 @@ export default function App({ data }: { data: Catalog }) {
     setSettings((s) => ({ ...s, gender: copyGender(p, 'unknown') }));
     setFilter('All');
     setPage('assess');
-    const next = [p.id, ...recent.filter((r) => r !== p.id)].slice(0, 6);
-    setRecent(next);
-    saveLocal('recent', next);
+    rememberRecent(p.id);
   }
+
   function applyScan(payload: ScannedApplyPayload) {
     const p = payload.species;
     setSelectedId(p.id);
@@ -284,15 +188,12 @@ export default function App({ data }: { data: Catalog }) {
     });
     setFilter('All');
     setPage('assess');
-    setRecent((prev) => {
-      const next = [p.id, ...prev.filter((r) => r !== p.id)].slice(0, 6);
-      saveLocal('recent', next);
-      return next;
-    });
+    rememberRecent(p.id);
   }
+
   function save() {
     if (!ivs || !verdict || busy || !valid) return;
-    const entry: Saved = {
+    saveEntryToLibrary({
       id: crypto.randomUUID(),
       speciesId: selected.id,
       ivs,
@@ -304,56 +205,10 @@ export default function App({ data }: { data: Catalog }) {
       date: new Date().toISOString(),
       version: data.version,
       verdict: verdict.verdict,
-    };
-    const next = [entry, ...savedRef.current].slice(0, MAX_LIBRARY_ENTRIES);
-    persistSaved(next, 'Device storage is unavailable. This assessment could not be saved.');
-    setToast('Assessment saved on this device.');
+    });
   }
-  function addToLibrary(
-    incoming: LibraryEntry[],
-    options?: { silent?: boolean },
-  ): { added: number; skippedDuplicates: number } {
-    const current = savedRef.current;
-    const existingKeys = new Set(current.map((e) => entryDedupeKey(e)));
-    const existingIds = new Set(current.map((e) => e.id));
-    const unique: LibraryEntry[] = [];
-    let skippedDuplicates = 0;
-    for (const entry of incoming) {
-      const key = entryDedupeKey(entry);
-      if (existingIds.has(entry.id) || existingKeys.has(key)) {
-        skippedDuplicates++;
-        continue;
-      }
-      existingIds.add(entry.id);
-      existingKeys.add(key);
-      unique.push(entry);
-    }
-    if (!unique.length) {
-      if (!options?.silent && skippedDuplicates) {
-        setToast('All scanned Pokémon are already in your library.');
-      }
-      return { added: 0, skippedDuplicates };
-    }
-    const next = [...unique, ...current].slice(0, MAX_LIBRARY_ENTRIES);
-    persistSaved(next, 'Device storage is unavailable. Could not add to library.');
-    if (!options?.silent) {
-      setToast(
-        `Added ${unique.length} Pokémon to your library${skippedDuplicates ? ` (${skippedDuplicates} duplicate skipped)` : ''}.`,
-      );
-    }
-    return { added: unique.length, skippedDuplicates };
-  }
-  function updateSavedEntry(id: string, updater: (entry: LibraryEntry) => LibraryEntry) {
-    const next = savedRef.current.map((e) => (e.id === id ? updater(e) : e));
-    persistSaved(next, 'Could not update device storage.');
-  }
-  function removeSavedBulk(ids: string[]) {
-    const drop = new Set(ids);
-    const next = savedRef.current.filter((x) => !drop.has(x.id));
-    persistSaved(next, 'Could not update device storage.');
-    setToast(`Deleted ${ids.length} Pokémon from your library.`);
-  }
-  function openSaved(s: Saved) {
+
+  function openSaved(s: LibraryEntry) {
     const p = byId.get(s.speciesId);
     if (!p) {
       setToast('This saved form is not in the current catalog.');
@@ -370,10 +225,7 @@ export default function App({ data }: { data: Catalog }) {
     if (s.version !== data.version)
       setToast('Saved assessment opened and recalculated with the current data snapshot.');
   }
-  function removeSaved(id: string) {
-    const next = savedRef.current.filter((x) => x.id !== id);
-    persistSaved(next, 'Could not update device storage.');
-  }
+
   const shown = options.filter((o) => filter === 'All' || o.role === filter);
   return (
     <>

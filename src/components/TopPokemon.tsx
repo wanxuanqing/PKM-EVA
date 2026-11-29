@@ -2,7 +2,8 @@ import { raidNotes } from '../lib/raidNotes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from '../types';
 import { topPokemon, evolutionLines, type TopCategory } from '../lib/topPokemon';
-import type { TopBatchResponse, TopRequest, TopResponse } from '../worker/top.worker';
+import { postEvaluator, subscribeEvaluator } from '../worker/client';
+import type { TopResponse } from '../worker/evaluator.worker';
 import { MaxPokemon } from './MaxPokemon';
 import { PokemonPicture } from './PokemonPicture';
 import { leagueNames } from '../lib/leagueNames';
@@ -16,8 +17,8 @@ export function TopPokemon({ data }: { data: Catalog }) {
     results: Record<string, TopResponse>;
     error: string;
   }>({ key: '', results: {}, error: '' });
-  const workerRef = useRef<Worker | null>(null);
   const serial = useRef(0);
+  const activeKeyRef = useRef('');
   const entries = useMemo(
     () => (category === 'Max' ? [] : topPokemon(data, category, type)),
     [data, category, type],
@@ -39,46 +40,41 @@ export function TopPokemon({ data }: { data: Catalog }) {
   );
   const cacheKey = category === 'GL' || category === 'UL' ? `${data.version}:${category}` : '';
   useEffect(() => {
-    return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-    };
+    return subscribeEvaluator(
+      'top',
+      (res) => {
+        if (res.id !== serial.current) return;
+        const key = activeKeyRef.current;
+        setAsyncState((old) => {
+          const base = old.key === key ? old.results : (topIdealsCache.get(key) ?? {});
+          const next = { ...base };
+          for (const item of res.batch) next[item.id] = item;
+          if (res.done) topIdealsCache.set(key, next);
+          return { key, results: next, error: '' };
+        });
+      },
+      () =>
+        setAsyncState({
+          key: activeKeyRef.current,
+          results: {},
+          error: 'Ideal IV calculations could not start. Reopen this tab to retry.',
+        }),
+    );
   }, []);
   useEffect(() => {
     const requestId = ++serial.current;
+    activeKeyRef.current = cacheKey;
     if (!cacheKey || (category !== 'GL' && category !== 'UL')) return;
     const cached = topIdealsCache.get(cacheKey);
     if (cached && entries.every((e) => e.species.id in cached)) return;
-    if (!workerRef.current) {
-      workerRef.current = new Worker(new URL('../worker/top.worker.ts', import.meta.url), {
-        type: 'module',
-      });
-    }
-    const worker = workerRef.current;
-    worker.onmessage = (event: MessageEvent<TopBatchResponse>) => {
-      if (event.data.id !== serial.current) return;
-      setAsyncState((old) => {
-        const base = old.key === cacheKey ? old.results : (topIdealsCache.get(cacheKey) ?? {});
-        const next = { ...base };
-        for (const item of event.data.batch) next[item.id] = item;
-        if (event.data.done) topIdealsCache.set(cacheKey, next);
-        return { key: cacheKey, results: next, error: '' };
-      });
-    };
-    worker.onerror = () =>
-      setAsyncState({
-        key: cacheKey,
-        results: {},
-        error: 'Ideal IV calculations could not start. Reopen this tab to retry.',
-      });
-    const request: TopRequest = {
+    postEvaluator({
+      kind: 'top',
       id: requestId,
       version: data.version,
       league: category,
       species: entries.map((e) => e.species),
       cpm: data.cpm,
-    };
-    worker.postMessage(request);
+    });
   }, [entries, category, cacheKey, data]);
   const results = !cacheKey
     ? {}

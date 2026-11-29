@@ -1,6 +1,7 @@
 import { load } from 'cheerio';
 
 const ARCHIVE_RE = /^(?:catalog|moves)-(\d{4}-\d{2}-\d{2}-[a-f0-9]+)\.(?:json|csv)$/;
+const AUDIT_RE = /^audit-(\d{4}-\d{2}-\d{2}-[a-f0-9]+)\.json$/;
 const RAW_BUNDLE_RE = /^sources-[a-f0-9]+\.json\.gz$/;
 const GOOD_GYM_TIERS = new Set(['SS', 'S', 'A']);
 
@@ -9,19 +10,26 @@ export function parseArchiveVersion(filename) {
   return match ? match[1] : null;
 }
 
+export function parseAuditVersion(filename) {
+  const match = AUDIT_RE.exec(filename);
+  return match ? match[1] : null;
+}
+
 export function isRawSourceBundle(filename) {
   return RAW_BUNDLE_RE.test(filename);
 }
 
 /**
- * Plan deterministic retention pruning for `data/archive/` and `data/raw/`.
- * Always preserves the active raw bundle, any protected archive versions
+ * Plan deterministic retention pruning for `data/archive/`, `data/raw/`, and orphaned `data/audit-*.json`.
+ * Always preserves the active catalog audit, active raw bundle, any protected archive versions
  * (such as the previousCatalog referenced by the active raw bundle), and any
  * non-snapshot files (e.g., original source CSVs).
  */
 export function planSnapshotPrune({
   archiveFiles,
   rawFiles,
+  auditFiles = [],
+  activeCatalogVersion = null,
   activeRawFile,
   protectedArchiveVersions = [],
   keepArchiveVersions = 2,
@@ -84,12 +92,24 @@ export function planSnapshotPrune({
     else deleteRaw.push(item);
   }
 
+  const keptAuditVersions = new Set(keptVersions);
+  if (activeCatalogVersion) keptAuditVersions.add(activeCatalogVersion);
+  const keepAudit = [];
+  const deleteAudit = [];
+  for (const item of auditFiles) {
+    const version = parseAuditVersion(item.name);
+    if (!version || keptAuditVersions.has(version)) keepAudit.push(item);
+    else deleteAudit.push(item);
+  }
+
   return {
     keptArchiveVersions: [...keptVersions].sort().reverse(),
     keepArchive,
     deleteArchive,
     keepRaw,
     deleteRaw,
+    keepAudit,
+    deleteAudit,
   };
 }
 

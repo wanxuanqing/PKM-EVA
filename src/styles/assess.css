@@ -1004,7 +1004,6 @@
   margin: auto;
 }
 .empty-state button,
-.saved-card button:not(.icon-button),
 .boot-screen button {
   margin-top: 15px;
   background: var(--green);

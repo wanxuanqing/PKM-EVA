@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY index.html tsconfig.json vite.config.ts playwright.config.ts server.ts ./
+COPY server ./server
 COPY public ./public
 COPY scripts ./scripts
 COPY src ./src
@@ -23,6 +24,7 @@ COPY --from=builder --chown=node:node /app/package.json /app/package-lock.json .
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/server.ts ./server.ts
+COPY --from=builder --chown=node:node /app/server ./server
 COPY --from=builder --chown=node:node /app/src/lib/appraisalTypes.ts ./src/lib/appraisalTypes.ts
 
 USER node

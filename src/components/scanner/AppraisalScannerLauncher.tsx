@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import type { Catalog, Settings } from '../../types';
 import type { LibraryEntry } from '../../lib/library';
+import { useImagePaste } from '../../hooks/useImagePaste';
 import { Icon } from '../Icon';
 import type { ScannedApplyPayload } from './scannerHelpers';
 
@@ -25,27 +26,13 @@ export function AppraisalScannerLauncher({
   const [activated, setActivated] = useState(false);
   const [pastedFiles, setPastedFiles] = useState<File[] | undefined>(undefined);
 
+  const handlePaste = useCallback((files: File[]) => {
+    setPastedFiles(files);
+    setActivated(true);
+  }, []);
+
   // Allow Ctrl/Cmd+V screenshot paste to wake up the lazy scanner seamlessly.
-  useEffect(() => {
-    if (activated) return;
-    const onWindowPaste = (event: ClipboardEvent) => {
-      const items = event.clipboardData?.items;
-      if (!items) return;
-      const imageFiles: File[] = [];
-      for (const item of items) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) imageFiles.push(file);
-        }
-      }
-      if (!imageFiles.length) return;
-      event.preventDefault();
-      setPastedFiles(imageFiles);
-      setActivated(true);
-    };
-    window.addEventListener('paste', onWindowPaste);
-    return () => window.removeEventListener('paste', onWindowPaste);
-  }, [activated]);
+  useImagePaste(!activated, handlePaste);
 
   if (!activated) {
     return (

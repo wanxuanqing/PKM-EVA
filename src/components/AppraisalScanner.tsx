@@ -17,6 +17,7 @@ import {
   type VideoSensitivity,
 } from '../lib/frameExtract';
 import type { LibraryEntry } from '../lib/library';
+import { useImagePaste } from '../hooks/useImagePaste';
 import { Icon } from './Icon';
 import { ScannerPreview } from './scanner/ScannerPreview';
 import { ScanReviewCard } from './scanner/ScanReviewCard';
@@ -175,25 +176,8 @@ export function AppraisalScanner({
     void addFiles(initialFiles);
   }, [initialFiles, addFiles]);
 
-  // Window paste support (Ctrl/Cmd+V screenshots anywhere while this scanner is mounted)
-  useEffect(() => {
-    const onWindowPaste = (event: ClipboardEvent) => {
-      const items = event.clipboardData?.items;
-      if (!items) return;
-      const imageFiles: File[] = [];
-      for (const item of items) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) imageFiles.push(file);
-        }
-      }
-      if (!imageFiles.length) return;
-      event.preventDefault();
-      void addFiles(imageFiles);
-    };
-    window.addEventListener('paste', onWindowPaste);
-    return () => window.removeEventListener('paste', onWindowPaste);
-  }, [addFiles]);
+  const handlePastedImages = useCallback((files: File[]) => void addFiles(files), [addFiles]);
+  useImagePaste(true, handlePastedImages);
 
   useEffect(() => {
     return () => {
