@@ -432,14 +432,30 @@ test('gender-specific forms synchronize controls and older saved assessments', a
   await expect(gender).toBeDisabled();
   await stable(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.evaluate(() => {
-    const saved = JSON.parse(localStorage.getItem('pkm-eva:saved')!);
-    saved[0].settings.gender = 'male';
-    localStorage.setItem('pkm-eva:saved', JSON.stringify(saved));
+  // Read the newly saved IndexedDB record and write an older legacy localStorage version
+  // with mismatched gender to verify both legacy migration and gender lock synchronization.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('pkm-eva-calculations', 3);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const record = await new Promise<{ value: Array<{ settings: { gender: string } }> }>(
+      (resolve, reject) => {
+        const req = db.transaction('library').objectStore('library').get('saved');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      },
+    );
+    const legacy = structuredClone(record.value);
+    legacy[0].settings.gender = 'male';
+    localStorage.setItem('pkm-eva:saved', JSON.stringify(legacy));
+    db.close();
   });
   await page.reload();
   await page.getByRole('button', { name: /Saved/ }).click();
   await page.getByRole('button', { name: 'Open assessment' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('pkm-eva:saved'))).toBeNull();
   await page.getByText('Level & comparison settings', { exact: true }).click();
   await expect(gender).toHaveValue('female');
   await expect(gender).toBeDisabled();
@@ -1146,8 +1162,23 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   await mewtwoCard.getByRole('button', { name: /15\/14\/13 · Lv 40/ }).click();
   await expect(mewtwoCard).toContainText(`CP ${exactCp.toLocaleString()} verified`);
 
-  const storedRaw = await page.evaluate(() => localStorage.getItem('pkm-eva:saved') ?? '');
+  const storedRaw = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('pkm-eva-calculations', 3);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const rec = await new Promise<{ value?: unknown } | undefined>((resolve, reject) => {
+      const req = db.transaction('library').objectStore('library').get('saved');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return JSON.stringify(rec?.value ?? []);
+  });
+  expect(storedRaw).toContain('mewtwo');
   expect(storedRaw).not.toContain('data:image/');
+  expect(await page.evaluate(() => localStorage.getItem('pkm-eva:saved'))).toBeNull();
 
   await page.getByLabel('Select Duskull (14/1/2)').check();
   await page.getByRole('button', { name: 'Delete selected (1)', exact: true }).click();
@@ -1161,4 +1192,29 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   await noOverflow(page);
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(a11y.violations).toEqual([]);
+});
+
+test('URL hash routing supports deep links and browser Back/Forward navigation', async ({
+  page,
+}) => {
+  await page.goto('/#assess/mewtwo');
+  await expect(
+    page
+      .getByRole('heading', { name: /Coverage & availability/ })
+      .or(page.getByText('Coverage & availability for Mewtwo')),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Top 50', exact: true }).click();
+  await expect(page).toHaveURL(/#top$/);
+  await expect(page.getByRole('heading', { name: /Top/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Data', exact: true }).click();
+  await expect(page).toHaveURL(/#data$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#top$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#assess\/mewtwo$/);
+  await expect(page.getByText('Coverage & availability for Mewtwo')).toBeVisible();
 });

@@ -6,6 +6,16 @@ export function loadLocal<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
+
+export function loadLegacyLocal<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(`pkm-eva:${key}`);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function saveLocal(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(`pkm-eva:${key}`, JSON.stringify(value));
@@ -14,11 +24,24 @@ export function saveLocal(key: string, value: unknown): boolean {
     return false;
   }
 }
+
+export function removeLocal(key: string): void {
+  try {
+    localStorage.removeItem(`pkm-eva:${key}`);
+  } catch {
+    /* Storage unavailable */
+  }
+}
+
 let dbPromise: Promise<IDBDatabase | null> | undefined;
 function db(): Promise<IDBDatabase | null> {
   return (dbPromise ??= new Promise((resolve) => {
     try {
-      const request = indexedDB.open('pkm-eva-calculations', 2);
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const request = indexedDB.open('pkm-eva-calculations', 3);
       request.onupgradeneeded = () => {
         const database = request.result;
         const tx = request.transaction!;
@@ -27,6 +50,9 @@ function db(): Promise<IDBDatabase | null> {
             ? tx.objectStore(name)
             : database.createObjectStore(name, { keyPath: 'key' });
           if (!store.indexNames.contains('byDate')) store.createIndex('byDate', 'date');
+        }
+        if (!database.objectStoreNames.contains('library')) {
+          database.createObjectStore('library', { keyPath: 'key' });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -37,6 +63,7 @@ function db(): Promise<IDBDatabase | null> {
     }
   }));
 }
+
 async function readStore<T>(storeName: string, key: string): Promise<T | undefined> {
   const database = await db();
   if (!database) return;
@@ -50,6 +77,7 @@ async function readStore<T>(storeName: string, key: string): Promise<T | undefin
     }
   });
 }
+
 async function writeStore(
   storeName: string,
   key: string,
@@ -79,15 +107,50 @@ async function writeStore(
     /* Calculations still work when device storage is unavailable. */
   }
 }
+
 export function cached<T>(key: string): Promise<T | undefined> {
   return readStore<T>('distributions', key);
 }
+
 export function cache(key: string, value: unknown): Promise<void> {
   return writeStore('distributions', key, value, 32);
 }
+
 export function cachedTopIdeals<T>(key: string): Promise<T | undefined> {
   return readStore<T>('topIdeals', key);
 }
+
 export function cacheTopIdeals(key: string, value: unknown): Promise<void> {
   return writeStore('topIdeals', key, value, 6);
+}
+
+let libraryWriteChain: Promise<boolean> = Promise.resolve(true);
+
+export async function loadSavedLibrary<T>(): Promise<T[] | null> {
+  const stored = await readStore<unknown>('library', 'saved');
+  return Array.isArray(stored) ? (stored as T[]) : null;
+}
+
+export function saveSavedLibrary<T>(entries: T[]): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    const database = await db();
+    if (database) {
+      const ok = await new Promise<boolean>((resolve) => {
+        try {
+          const tx = database.transaction('library', 'readwrite');
+          tx.objectStore('library').put({ key: 'saved', value: entries, date: Date.now() });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+      if (ok) return true;
+    }
+    return saveLocal('saved', entries);
+  };
+  const next = libraryWriteChain.catch(() => true).then(run);
+  libraryWriteChain = next;
+  return next;
 }

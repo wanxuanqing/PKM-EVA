@@ -27,7 +27,7 @@ export function useLibraryEvaluator({
   active: boolean;
 }) {
   const [calcsByEntry, setCalcsByEntry] = useState<Record<string, Record<string, IVResult>>>({});
-  const [busy, setBusy] = useState(false);
+  const [completedKey, setCompletedKey] = useState('');
   const workerRef = useRef<Worker | null>(null);
   const serial = useRef(0);
 
@@ -38,15 +38,16 @@ export function useLibraryEvaluator({
     };
   }, []);
 
-  useEffect(() => {
+  const plan = useMemo(() => {
     if (!active || !entries.length) {
-      setBusy(false);
-      return;
+      return {
+        items: [] as LibraryBatchItem[],
+        instant: {} as Record<string, Record<string, IVResult>>,
+        key: '',
+      };
     }
-    const requestId = ++serial.current;
     const items: LibraryBatchItem[] = [];
     const instant: Record<string, Record<string, IVResult>> = {};
-
     for (const entry of entries) {
       const { options } = buildEntryOptions(entry, byId, data);
       const pvp = options.filter((o) => ['GL', 'UL', 'ML'].includes(o.role) && o.species.baseStats);
@@ -73,16 +74,16 @@ export function useLibraryEvaluator({
         })),
       });
     }
+    const key = items.length
+      ? `${data.version}:${items.map((i) => `${i.entryId}:${i.ivs.join('/')}:${i.currentLevel ?? ''}:${i.targets.map((t) => t.key).join(',')}`).join('|')}`
+      : '';
+    return { items, instant, key };
+  }, [entries, data, byId, active]);
 
-    if (Object.keys(instant).length) {
-      setCalcsByEntry((prev) => ({ ...prev, ...instant }));
-    }
-    if (!items.length) {
-      setBusy(false);
-      return;
-    }
-
-    setBusy(true);
+  useEffect(() => {
+    if (!plan.key) return;
+    const requestId = ++serial.current;
+    const requestKey = plan.key;
     if (!workerRef.current) {
       workerRef.current = new Worker(new URL('../worker/library.worker.ts', import.meta.url), {
         type: 'module',
@@ -92,26 +93,28 @@ export function useLibraryEvaluator({
     worker.onmessage = (event: MessageEvent<LibraryBatchResponse>) => {
       if (event.data.id !== serial.current) return;
       setCalcsByEntry((prev) => ({ ...prev, ...event.data.results }));
-      if (event.data.done) setBusy(false);
+      if (event.data.done) setCompletedKey(requestKey);
     };
-    worker.onerror = () => setBusy(false);
-    const req: LibraryBatchRequest = { id: requestId, version: data.version, items };
+    worker.onerror = () => setCompletedKey(requestKey);
+    const req: LibraryBatchRequest = { id: requestId, version: data.version, items: plan.items };
     worker.postMessage(req);
-  }, [entries, data, byId, active]);
+  }, [plan.key, plan.items, data.version]);
 
   const evaluated = useMemo(() => {
     const map = new Map<string, EvaluatedLibraryEntry>();
     for (const entry of entries) {
-      const hasResult = entry.id in calcsByEntry;
-      map.set(entry.id, evaluateLibraryEntry(entry, byId, data, calcsByEntry[entry.id], hasResult));
+      const result = calcsByEntry[entry.id] ?? plan.instant[entry.id];
+      const hasResult = result !== undefined;
+      map.set(entry.id, evaluateLibraryEntry(entry, byId, data, result, hasResult));
     }
     return map;
-  }, [entries, byId, data, calcsByEntry]);
+  }, [entries, byId, data, calcsByEntry, plan.instant]);
 
   const comparisons = useMemo<Map<string, LibraryComparison>>(
     () => compareLibraryCopies(entries, evaluated),
     [entries, evaluated],
   );
 
+  const busy = Boolean(plan.key) && completedKey !== plan.key;
   return { evaluated, comparisons, busy };
 }

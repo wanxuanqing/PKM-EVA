@@ -1,0 +1,210 @@
+/* Unified Pokémon Library */
+.library-import-box {
+  max-width: 680px;
+  margin-bottom: 20px;
+}
+.library-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.library-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.library-filter-pills button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #f7f8f2;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.library-filter-pills button span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.library-filter-pills button.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--paper);
+}
+.library-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 10px;
+}
+.library-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.library-select-actions,
+.library-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.library-btn {
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f7f8f2;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.library-btn:hover:not(:disabled) {
+  background: #eaf1e8;
+}
+.library-btn.danger {
+  background: #95422b;
+  border-color: #95422b;
+  color: #fffefa;
+}
+.library-btn.danger:hover:not(:disabled) {
+  background: #7c3521;
+}
+.saved-card.selected {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px rgba(24, 63, 53, 0.16);
+}
+.library-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.library-card-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.library-verdict {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.verdict-pill-keep {
+  background: #e3f0e5;
+  color: var(--green);
+}
+.verdict-pill-trade {
+  background: #f7f2e7;
+  color: #71562a;
+}
+.verdict-pill-review {
+  background: #edf0e7;
+  color: #3f4b39;
+}
+.verdict-pill-transfer {
+  background: #fae8e2;
+  color: #8b3822;
+}
+.library-card-stats {
+  font-size: 13px;
+  margin: 4px 0 8px;
+  color: #25352f;
+}
+.library-roles {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.library-roles li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f7f8f2;
+  border: 1px solid var(--line);
+}
+.library-roles li.good {
+  background: #edf5ee;
+  border-color: #c7ddc9;
+  color: var(--green);
+  font-weight: 600;
+}
+.library-standing {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 6px 8px;
+  border-radius: 7px;
+  margin: 6px 0;
+}
+.library-standing.leader {
+  background: #e3f0e5;
+  color: var(--green);
+  font-weight: 600;
+}
+.library-standing.outranked {
+  background: #f7f2e7;
+  color: #71562a;
+}
+.library-triage-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.library-triage-btn {
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #f7f8f2;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.library-triage-btn.triage-keep.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--paper);
+}
+.library-triage-btn.triage-trade.active {
+  background: #71562a;
+  border-color: #71562a;
+  color: var(--paper);
+}
+.library-triage-btn.triage-transfer.active {
+  background: #95422b;
+  border-color: #95422b;
+  color: var(--paper);
+}
+.library-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .library-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

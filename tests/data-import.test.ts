@@ -32,7 +32,7 @@ it('imports BOM, quoted commas, escaped quotes, CRLF and Unicode without rewriti
   const text =
     '\uFEFF' +
     headers.join(',') +
-    '\r\n"Flabébé, \"\"flower\"\"",669,flabebe,Unverified,"GL, Collection",Florges #10,,,\r\n';
+    '\r\n"Flabébé, ""flower""",669,flabebe,Unverified,"GL, Collection",Florges #10,,,\r\n';
   const rows = parseCatalog(text);
   expect(rows[0]['Pokémon / form']).toBe('Flabébé, "flower"');
   expect(rows[0]['Best uses']).toBe('GL, Collection');

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { Catalog, CollectionFlags, IVs, Settings, Species } from '../types';
+import type { Catalog, Settings, Species } from '../types';
 import type {
   AppraisalReading,
   ScanAppraisalResponse,
@@ -9,130 +9,47 @@ import {
   matchAppraisalSpecies,
   verifyAppraisalStats,
   type IVSuggestion,
-  type VerificationResult,
 } from '../lib/appraisalVerify';
 import {
   extractMediaFiles,
   frameToBase64,
-  type ExtractedFrame,
   type ExtractProgress,
   type VideoSensitivity,
 } from '../lib/frameExtract';
 import type { LibraryEntry } from '../lib/library';
-import { copyGender } from '../lib/assessment';
 import { Icon } from './Icon';
+import { ScannerPreview } from './scanner/ScannerPreview';
+import { ScanReviewCard } from './scanner/ScanReviewCard';
+import {
+  isImageFile,
+  isVideoFile,
+  makeSourceId,
+  readingIvs,
+  toLibraryEntry,
+  type PreviewFrame,
+  type QueuedSource,
+  type ScannedApplyPayload,
+  type ScannedItem,
+} from './scanner/scannerHelpers';
 
-export type ScannedApplyPayload = {
-  species: Species;
-  ivs: IVs | null;
-  currentLevel: number | null;
-  gender: 'male' | 'female' | 'unknown';
-  flags: {
-    shiny: boolean;
-    costume: boolean;
-    maxBattle: boolean;
-    alreadyTraded: boolean;
-  };
-};
-
-type QueuedSource = {
-  sourceId: string;
-  file: File;
-  kind: 'image' | 'video';
-};
-
-type PreviewFrame = ExtractedFrame & {
-  sourceId: string;
-};
-
-type ScannedItem = {
-  frame: PreviewFrame;
-  reading: AppraisalReading;
-  candidates: Species[];
-  selectedSpecies: Species | null;
-  appliedIvs: IVs | null;
-  verification: VerificationResult;
-};
+export type { ScannedApplyPayload };
 
 const CHUNK_SIZE = 4;
-
-function formatTimestamp(sec: number): string {
-  const mins = Math.floor(sec / 60);
-  const rem = sec - mins * 60;
-  return `${mins}:${rem < 10 ? '0' : ''}${rem.toFixed(1)}`;
-}
-
-function readingIvs(reading: AppraisalReading): IVs | null {
-  if (reading.attackIv === null || reading.defenseIv === null || reading.hpIv === null) return null;
-  return [reading.attackIv, reading.defenseIv, reading.hpIv];
-}
-
-function isVideoFile(file: File): boolean {
-  return file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name);
-}
-
-function isImageFile(file: File): boolean {
-  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|heic|heif|bmp|gif)$/i.test(file.name);
-}
-
-function makeSourceId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `src-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function toLibraryEntry(
-  item: ScannedItem,
-  baseSettings: Settings,
-  catalogVersion: string,
-): LibraryEntry | null {
-  if (!item.reading.readable || !item.selectedSpecies || !item.appliedIvs) return null;
-  const p = item.selectedSpecies;
-  const flags: CollectionFlags = {
-    shiny: item.reading.isShiny,
-    costume: item.reading.isCostume,
-    rare: false,
-    sentimental: false,
-    maxBattle: item.reading.isMaxBattle,
-    ordinaryExtra: false,
-    alreadyTraded: item.reading.isTraded,
-  };
-  return {
-    id: crypto.randomUUID(),
-    speciesId: p.id,
-    ivs: item.appliedIvs,
-    settings: {
-      ...baseSettings,
-      currentLevel: item.verification.inferredLevel ?? undefined,
-      gender: copyGender(p, item.reading.gender),
-    },
-    flags,
-    date: new Date().toISOString(),
-    version: catalogVersion,
-    verdict: 'Review',
-    cp: item.reading.cp,
-    hp: item.reading.hp,
-    cpStatus: item.verification.status,
-    cpReason: item.verification.reason,
-    suggestions: item.verification.suggestions,
-    candidateIds: item.candidates.length > 1 ? item.candidates.map((c) => c.id) : undefined,
-    uncertainFields: item.reading.uncertainFields.length ? item.reading.uncertainFields : undefined,
-    triage: 'undecided',
-    sourceName: item.frame.sourceName,
-    timestampSec: item.frame.timestampSec,
-  };
-}
 
 export function AppraisalScanner({
   data,
   settings,
   mode = 'assess',
+  defaultOpen,
+  initialFiles,
   onApply,
   onAddToLibrary,
 }: {
   data: Catalog;
   settings: Settings;
   mode?: 'assess' | 'library';
+  defaultOpen?: boolean;
+  initialFiles?: File[];
   onApply?: (payload: ScannedApplyPayload) => void;
   onAddToLibrary?: (
     entries: LibraryEntry[],
@@ -143,7 +60,8 @@ export function AppraisalScanner({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const extractAbortRef = useRef<AbortController | null>(null);
   const scanAbortRef = useRef<AbortController | null>(null);
-  const [open, setOpen] = useState(mode === 'library');
+  const consumedInitialRef = useRef(false);
+  const [open, setOpen] = useState(defaultOpen ?? mode === 'library');
   const [cropStatusBar, setCropStatusBar] = useState(true);
   const [appraisalOnly, setAppraisalOnly] = useState(true);
   const [sensitivity, setSensitivity] = useState<VideoSensitivity>('balanced');
@@ -250,6 +168,12 @@ export function AppraisalScanner({
     },
     [appraisalOnly, cropStatusBar, runExtraction, sensitivity],
   );
+
+  useEffect(() => {
+    if (!initialFiles?.length || consumedInitialRef.current) return;
+    consumedInitialRef.current = true;
+    void addFiles(initialFiles);
+  }, [initialFiles, addFiles]);
 
   // Window paste support (Ctrl/Cmd+V screenshots anywhere while this scanner is mounted)
   useEffect(() => {
@@ -656,145 +580,25 @@ export function AppraisalScanner({
           )}
 
           {frames.length > 0 && (
-            <div className="scanner-preview">
-              <div className="scanner-preview-head">
-                <strong>
-                  Frame preview ({includedCount} of {frames.length} selected)
-                </strong>
-              </div>
-
-              <div className="scanner-options">
-                <label className="check-row scanner-crop-toggle">
-                  <input
-                    type="checkbox"
-                    checked={cropStatusBar}
-                    disabled={extracting || scanning}
-                    onChange={(e) => void handleCropToggle(e.target.checked)}
-                  />
-                  <span>
-                    Crop top 4% OS status bar
-                    <small>Hides clock, battery & notifications before upload.</small>
-                  </span>
-                </label>
-
-                <label className="check-row scanner-crop-toggle">
-                  <input
-                    type="checkbox"
-                    checked={appraisalOnly}
-                    disabled={extracting || scanning}
-                    onChange={(e) => void handleAppraisalOnlyToggle(e.target.checked)}
-                  />
-                  <span>
-                    Skip non-appraisal video frames
-                    <small>Filters out storage grids & swipes before sending to Gemini.</small>
-                  </span>
-                </label>
-
-                <div className="scanner-density">
-                  <span className="scanner-density-label" id={`${id}-density-label`}>
-                    Video frame density
-                  </span>
-                  <div
-                    className="scanner-density-group"
-                    role="group"
-                    aria-labelledby={`${id}-density-label`}
-                  >
-                    {(
-                      [
-                        ['fewer', 'Fewer'],
-                        ['balanced', 'Balanced'],
-                        ['more', 'More'],
-                      ] as const
-                    ).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={sensitivity === value}
-                        className={sensitivity === value ? 'active' : ''}
-                        disabled={extracting || scanning}
-                        onClick={() => void handleSensitivityChange(value)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="scanner-thumb-grid">
-                {frames.map((frame, index) => (
-                  <div
-                    key={frame.id}
-                    className={`scanner-thumb ${frame.included ? '' : 'excluded'}`}
-                  >
-                    <div className="scanner-thumb-media">
-                      <img
-                        src={frame.dataUrl}
-                        alt={`Appraisal preview ${index + 1} (${frame.sourceName})`}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <span className="scanner-thumb-tag">
-                        {frame.timestampSec !== undefined
-                          ? formatTimestamp(frame.timestampSec)
-                          : `#${index + 1}`}
-                      </span>
-                      <button
-                        type="button"
-                        className="scanner-thumb-remove"
-                        aria-label={`Remove frame ${index + 1}`}
-                        disabled={scanning}
-                        onClick={() => removeFrame(frame.id)}
-                      >
-                        <Icon name="close" size={14} />
-                      </button>
-                    </div>
-                    <label className="scanner-thumb-check">
-                      <input
-                        type="checkbox"
-                        checked={frame.included}
-                        disabled={scanning}
-                        onChange={() => toggleFrameIncluded(frame.id)}
-                      />
-                      <span>Include</span>
-                    </label>
-                  </div>
-                ))}
-              </div>
-
-              <p className="scanner-privacy-note">
-                <Icon name="shield" size={14} />
-                <span>
-                  Opt-in scan: raw screen recordings never leave your device. Only the checked JPEG
-                  frames above are sent to Gemini to read visible text and IV bars. No login or
-                  storage.
-                </span>
-              </p>
-
-              <div className="scanner-submit-row">
-                <button
-                  type="button"
-                  className="scanner-submit-btn"
-                  disabled={!includedCount || extracting || scanning}
-                  onClick={() => void scanSelectedFrames()}
-                >
-                  {scanning && scanProgress
-                    ? `Scanning ${scanProgress.done} / ${scanProgress.total}…`
-                    : mode === 'library'
-                      ? `Scan & add ${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} to Library`
-                      : `Scan ${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} with Gemini`}
-                </button>
-                {scanning && (
-                  <button
-                    type="button"
-                    className="scanner-clear-btn"
-                    onClick={() => scanAbortRef.current?.abort()}
-                  >
-                    Stop
-                  </button>
-                )}
-              </div>
-            </div>
+            <ScannerPreview
+              id={id}
+              mode={mode}
+              frames={frames}
+              includedCount={includedCount}
+              cropStatusBar={cropStatusBar}
+              appraisalOnly={appraisalOnly}
+              sensitivity={sensitivity}
+              extracting={extracting}
+              scanning={scanning}
+              scanProgress={scanProgress}
+              onCropToggle={(next) => void handleCropToggle(next)}
+              onAppraisalOnlyToggle={(next) => void handleAppraisalOnlyToggle(next)}
+              onSensitivityChange={(next) => void handleSensitivityChange(next)}
+              onToggleFrameIncluded={toggleFrameIncluded}
+              onRemoveFrame={removeFrame}
+              onScan={() => void scanSelectedFrames()}
+              onStopScan={() => scanAbortRef.current?.abort()}
+            />
           )}
 
           {statusNote && (
@@ -812,171 +616,17 @@ export function AppraisalScanner({
       </details>
 
       {mode === 'assess' && activeItem && (
-        <section className="scan-review-card" aria-label="Appraisal scan review">
-          <div className="scan-review-top">
-            <img
-              className="scan-review-thumb"
-              src={activeItem.frame.dataUrl}
-              alt={`Scanned appraisal frame ${activeIndex + 1}`}
-            />
-            <div className="scan-review-summary">
-              <span className="eyebrow">
-                SCAN REVIEW
-                {scannedItems.length > 1 ? ` · ${activeIndex + 1} OF ${scannedItems.length}` : ''}
-                {activeItem.frame.timestampSec !== undefined
-                  ? ` · ${formatTimestamp(activeItem.frame.timestampSec)}`
-                  : ''}
-              </span>
-              <h3>
-                {activeItem.selectedSpecies?.name ??
-                  activeItem.reading.speciesName ??
-                  'Unreadable frame'}
-              </h3>
-              {activeItem.reading.readable ? (
-                <p className="scan-review-ivs">
-                  IVs:{' '}
-                  <b>{activeItem.appliedIvs ? activeItem.appliedIvs.join(' / ') : 'Unavailable'}</b>
-                  {activeItem.reading.cp !== null && (
-                    <> · CP {activeItem.reading.cp.toLocaleString()}</>
-                  )}
-                  {activeItem.reading.hp !== null && <> · HP {activeItem.reading.hp}</>}
-                </p>
-              ) : (
-                <p className="small-note">
-                  {activeItem.reading.reason ??
-                    'No readable Pokémon GO appraisal overlay was detected in this frame.'}
-                </p>
-              )}
-
-              <div className="scan-badges">
-                {activeItem.reading.readable && activeItem.verification.status === 'verified' && (
-                  <span className="scan-badge verified">
-                    <Icon name="check" size={13} />
-                    CP {activeItem.verification.cp?.toLocaleString()} verified · Lv{' '}
-                    {activeItem.verification.inferredLevel}
-                  </span>
-                )}
-                {activeItem.reading.readable && activeItem.verification.status === 'mismatch' && (
-                  <span className="scan-badge mismatch">
-                    <Icon name="info" size={13} />
-                    CP mismatch — check IVs
-                  </span>
-                )}
-                {activeItem.reading.readable && activeItem.verification.status === 'unverified' && (
-                  <span className="scan-badge neutral">
-                    {activeItem.verification.reason ?? 'CP unverified'}
-                  </span>
-                )}
-                {activeItem.reading.isShadow && <span className="scan-flag">Shadow</span>}
-                {activeItem.reading.isShiny && <span className="scan-flag">Shiny</span>}
-                {activeItem.reading.isCostume && <span className="scan-flag">Costume</span>}
-                {activeItem.reading.isMaxBattle && <span className="scan-flag">Max</span>}
-                {activeItem.reading.isTraded && <span className="scan-flag">Traded</span>}
-              </div>
-            </div>
-          </div>
-
-          {activeItem.candidates.length > 1 && (
-            <div className="scan-forms" role="group" aria-label="Matched form candidates">
-              <span className="scan-sublabel">Matched form:</span>
-              <div className="scan-chip-row">
-                {activeItem.candidates.map((candidate) => (
-                  <button
-                    key={candidate.id}
-                    type="button"
-                    aria-pressed={activeItem.selectedSpecies?.id === candidate.id}
-                    className={
-                      activeItem.selectedSpecies?.id === candidate.id
-                        ? 'scan-chip active'
-                        : 'scan-chip'
-                    }
-                    onClick={() => switchFormCandidate(candidate)}
-                  >
-                    {candidate.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeItem.reading.readable && activeItem.verification.status === 'mismatch' && (
-            <div className="scan-mismatch-box">
-              <p className="inline-warning">{activeItem.verification.reason}</p>
-              {activeItem.verification.suggestions.length > 0 && (
-                <div className="scan-suggestions">
-                  <span className="scan-sublabel">1-tap CP-valid IV fixes:</span>
-                  <div className="scan-chip-row">
-                    {activeItem.verification.suggestions.map((suggestion) => (
-                      <button
-                        key={`${suggestion.ivs.join('/')}-${suggestion.level}`}
-                        type="button"
-                        className="scan-chip suggestion"
-                        onClick={() => applySuggestionChip(suggestion)}
-                      >
-                        <b>{suggestion.ivs.join('/')}</b> · Lv {suggestion.level}{' '}
-                        <small>
-                          ({suggestion.changes.join(', ')}
-                          {suggestion.hpMatched ? ' · HP ✓' : ''})
-                        </small>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {onAddToLibrary && readableBatchCount > 0 && (
-            <div className="scan-library-cta">
-              <button type="button" className="scanner-file-btn" onClick={addScannedBatchToLibrary}>
-                <Icon name="save" size={15} />
-                Add{' '}
-                {readableBatchCount === 1 ? 'this Pokémon' : `all ${readableBatchCount} Pokémon`} to
-                Library
-              </button>
-            </div>
-          )}
-
-          {scannedItems.length > 1 && (
-            <div className="scan-queue" role="group" aria-label="Scanned frames queue">
-              {scannedItems.map((item, idx) => {
-                const stateClass = !item.reading.readable
-                  ? 'unreadable'
-                  : item.verification.status === 'verified'
-                    ? 'verified'
-                    : item.verification.status === 'mismatch'
-                      ? 'mismatch'
-                      : 'neutral';
-                return (
-                  <button
-                    key={item.frame.id}
-                    type="button"
-                    aria-pressed={idx === activeIndex}
-                    className={`scan-queue-item ${idx === activeIndex ? 'active' : ''}`}
-                    onClick={() => selectQueueItem(idx)}
-                  >
-                    <img src={item.frame.dataUrl} alt="" />
-                    <span>
-                      <b>
-                        {item.selectedSpecies?.name ??
-                          item.reading.speciesName ??
-                          `Frame ${idx + 1}`}
-                      </b>
-                      <small>
-                        <span className={`scan-dot ${stateClass}`} />
-                        {item.reading.readable
-                          ? item.appliedIvs
-                            ? item.appliedIvs.join('/')
-                            : 'No IVs'
-                          : 'Unreadable'}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        <ScanReviewCard
+          activeItem={activeItem}
+          activeIndex={activeIndex}
+          scannedItems={scannedItems}
+          readableBatchCount={readableBatchCount}
+          canAddToLibrary={Boolean(onAddToLibrary)}
+          onSwitchFormCandidate={switchFormCandidate}
+          onApplySuggestionChip={applySuggestionChip}
+          onAddScannedBatchToLibrary={addScannedBatchToLibrary}
+          onSelectQueueItem={selectQueueItem}
+        />
       )}
     </div>
   );

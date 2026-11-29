@@ -27,6 +27,7 @@ jobs:
       - name: Check React runtime compatibility
         run: npm run check:dependencies
       - run: npm run format:check
+      - run: npm run lint
       - run: npm run data:validate
       - run: npm run audit:gender
       - run: git diff --exit-code -- docs/gender-audit.json

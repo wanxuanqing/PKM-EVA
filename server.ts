@@ -4,7 +4,9 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { Schema } from '@google/genai';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import type { Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { constants as zlibConstants, createBrotliCompress, createGzip } from 'node:zlib';
 import type {
   AppraisalConfidence,
   AppraisalGender,
@@ -16,6 +18,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = resolve(__dirname, 'dist');
 const DIST_INDEX = resolve(DIST_DIR, 'index.html');
 const MAX_FRAMES_PER_REQUEST = 6;
+const MAX_FRAME_BASE64_LENGTH = 6 * 1024 * 1024;
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DEFAULT_MODEL_ID = 'gemini-4-hydrogen';
 const BACKUP_MODEL_ID = 'gemini-3.8-flash';
@@ -25,6 +29,9 @@ const DEFAULT_GEMINI_TIMEOUT_MS = 45_000;
 const DEFAULT_RATE_LIMIT_PER_MIN = 30;
 const DEFAULT_DAILY_MAX_FRAMES = 600;
 const DEFAULT_MAX_CONCURRENT = 2;
+const COMPRESSION_MIN_BYTES = 1024;
+const COMPRESSIBLE_CONTENT_TYPE =
+  /^(text\/|application\/(json|javascript|manifest\+json|xml|wasm)|image\/svg\+xml)/i;
 
 export const PRODUCTION_CSP = [
   "default-src 'self'",
@@ -153,29 +160,220 @@ export class ScanGuard {
   }
 }
 
+export function selectCompressionEncoding(
+  acceptEncoding: string | string[] | undefined,
+): 'br' | 'gzip' | null {
+  const raw = Array.isArray(acceptEncoding) ? acceptEncoding.join(',') : (acceptEncoding ?? '');
+  if (!raw.trim()) return null;
+  let brQ = -1;
+  let gzipQ = -1;
+  let starQ = -1;
+  for (const part of raw.split(',')) {
+    const [namePart, ...params] = part.trim().toLowerCase().split(';');
+    const name = namePart.trim();
+    if (!name) continue;
+    let q = 1;
+    for (const p of params) {
+      const [k, v] = p.trim().split('=');
+      if (k === 'q' && v !== undefined) {
+        const parsed = Number(v);
+        q = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 0;
+      }
+    }
+    if (name === 'br') brQ = q;
+    else if (name === 'gzip') gzipQ = q;
+    else if (name === '*') starQ = q;
+  }
+  const effBr = brQ >= 0 ? brQ : starQ > 0 ? starQ : 0;
+  const effGzip = gzipQ >= 0 ? gzipQ : starQ > 0 ? starQ : 0;
+  if (effBr <= 0 && effGzip <= 0) return null;
+  return effBr >= effGzip ? 'br' : 'gzip';
+}
+
+export function createCompressionMiddleware() {
+  return function compressionMiddleware(req: Request, res: Response, next: NextFunction) {
+    if ((req.method !== 'GET' && req.method !== 'POST') || req.headers.range) {
+      next();
+      return;
+    }
+
+    const encoding = selectCompressionEncoding(req.headers['accept-encoding']);
+    const rawWrite = res.write.bind(res) as (...args: unknown[]) => boolean;
+    const rawEnd = res.end.bind(res) as (...args: unknown[]) => Response;
+    const endCallbacks: Array<() => void> = [];
+    let decided = false;
+    let compressor: Transform | null = null;
+
+    const decide = (firstChunk: unknown, isEnd: boolean): Transform | null => {
+      if (decided) return compressor;
+      decided = true;
+      if (res.headersSent || res.getHeader('Content-Encoding')) return null;
+      if (
+        res.statusCode < 200 ||
+        res.statusCode >= 300 ||
+        res.statusCode === 204 ||
+        res.statusCode === 206
+      ) {
+        return null;
+      }
+
+      const contentType = String(res.getHeader('Content-Type') ?? '');
+      if (!COMPRESSIBLE_CONTENT_TYPE.test(contentType)) return null;
+      res.vary('Accept-Encoding');
+      if (!encoding) return null;
+
+      const rawLength = res.getHeader('Content-Length');
+      const headerLength = rawLength !== undefined ? Number(rawLength) : Number.NaN;
+      if (Number.isFinite(headerLength) && headerLength < COMPRESSION_MIN_BYTES) {
+        return null;
+      }
+      if (isEnd && !Number.isFinite(headerLength)) {
+        const chunkBytes =
+          typeof firstChunk === 'string'
+            ? Buffer.byteLength(firstChunk)
+            : firstChunk instanceof Uint8Array
+              ? firstChunk.byteLength
+              : 0;
+        if (chunkBytes < COMPRESSION_MIN_BYTES) return null;
+      }
+
+      res.removeHeader('Content-Length');
+      const etag = res.getHeader('ETag');
+      if (typeof etag === 'string' && !etag.startsWith('W/')) {
+        res.setHeader('ETag', `W/${etag}`);
+      }
+      res.setHeader('Content-Encoding', encoding);
+
+      const stream: Transform =
+        encoding === 'br'
+          ? createBrotliCompress({
+              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
+            })
+          : createGzip({ level: 6 });
+
+      let socketBackpressure = false;
+      stream.on('data', (compressedChunk: Buffer) => {
+        if (!rawWrite(compressedChunk)) {
+          socketBackpressure = true;
+          stream.pause();
+        }
+      });
+      stream.on('drain', () => {
+        if (!socketBackpressure) {
+          res.emit('drain');
+        }
+      });
+      res.on('drain', () => {
+        if (socketBackpressure) {
+          socketBackpressure = false;
+          stream.resume();
+        }
+      });
+      stream.on('end', () => {
+        rawEnd(() => {
+          for (const fn of endCallbacks) fn();
+        });
+      });
+      stream.on('error', () => {
+        res.destroy();
+      });
+      res.on('close', () => {
+        if (!res.writableEnded) stream.destroy();
+      });
+
+      compressor = stream;
+      return compressor;
+    };
+
+    res.write = function compressedWrite(
+      chunk: unknown,
+      encodingOrCb?: BufferEncoding | ((error?: Error | null) => void),
+      cb?: (error?: Error | null) => void,
+    ): boolean {
+      const stream = decide(chunk, false);
+      if (!stream) {
+        if (typeof encodingOrCb === 'function') return rawWrite(chunk, encodingOrCb);
+        if (encodingOrCb !== undefined) return rawWrite(chunk, encodingOrCb, cb);
+        return rawWrite(chunk);
+      }
+      if (typeof encodingOrCb === 'function') return stream.write(chunk, encodingOrCb);
+      if (encodingOrCb !== undefined) return stream.write(chunk, encodingOrCb, cb);
+      return stream.write(chunk);
+    } as typeof res.write;
+
+    res.end = function compressedEnd(
+      chunkOrCb?: unknown,
+      encodingOrCb?: BufferEncoding | (() => void),
+      cb?: () => void,
+    ): Response {
+      const hasChunk = chunkOrCb !== undefined && typeof chunkOrCb !== 'function';
+      const stream = decide(hasChunk ? chunkOrCb : undefined, true);
+      if (!stream) {
+        if (typeof chunkOrCb === 'function') return rawEnd(chunkOrCb);
+        if (typeof encodingOrCb === 'function') return rawEnd(chunkOrCb, encodingOrCb);
+        if (encodingOrCb !== undefined) return rawEnd(chunkOrCb, encodingOrCb, cb);
+        if (hasChunk) return rawEnd(chunkOrCb);
+        return rawEnd();
+      }
+      const doneCb =
+        typeof chunkOrCb === 'function'
+          ? (chunkOrCb as () => void)
+          : typeof encodingOrCb === 'function'
+            ? encodingOrCb
+            : cb;
+      if (doneCb) endCallbacks.push(doneCb);
+      if (hasChunk) {
+        if (typeof encodingOrCb === 'string') {
+          stream.end(chunkOrCb, encodingOrCb);
+        } else {
+          stream.end(chunkOrCb);
+        }
+      } else {
+        stream.end();
+      }
+      return res;
+    } as typeof res.end;
+
+    next();
+  };
+}
+
 export async function withTimeout<T>(
-  promise: Promise<T>,
+  task: Promise<T> | ((signal: AbortSignal) => Promise<T>),
   timeoutMs: number,
   label = 'Gemini appraisal request',
 ): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutErr = new Error(
+    `${label} timed out after ${Math.round(timeoutMs / 1000)}s.`,
+  ) as Error & {
+    status?: number;
+  };
+  timeoutErr.status = 504;
+
+  const promise = typeof task === 'function' ? task(controller.signal) : task;
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          const err = new Error(
-            `${label} timed out after ${Math.round(timeoutMs / 1000)}s.`,
-          ) as Error & {
-            status?: number;
-          };
-          err.status = 504;
-          reject(err);
+          timedOut = true;
+          controller.abort(timeoutErr);
+          reject(timeoutErr);
         }, timeoutMs);
       }),
     ]);
+  } catch (err) {
+    if (timedOut) throw timeoutErr;
+    throw err;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    // Swallow late rejection if an aborted upstream task settles after Promise.race rejects.
+    if (timedOut) {
+      promise.catch(() => {});
+    }
   }
 }
 
@@ -332,13 +530,25 @@ export function validateScanFrames(body: unknown): { frames?: ScanFrameInput[]; 
     if (typeof id !== 'string' || !id.trim()) {
       return { error: `Frame at index ${i} is missing a valid string "id".` };
     }
-    if (typeof imageBase64 !== 'string' || imageBase64.trim().length < 16) {
+    if (typeof imageBase64 !== 'string') {
       return { error: `Frame "${id}" is missing valid base64 image data.` };
+    }
+    const trimmedBase64 = imageBase64.trim();
+    if (trimmedBase64.length < 16) {
+      return { error: `Frame "${id}" is missing valid base64 image data.` };
+    }
+    if (trimmedBase64.length > MAX_FRAME_BASE64_LENGTH) {
+      return {
+        error: `Frame "${id}" exceeds the maximum allowed image size (${Math.round(MAX_FRAME_BASE64_LENGTH / (1024 * 1024))} MB encoded).`,
+      };
+    }
+    if (trimmedBase64.length % 4 !== 0 || !BASE64_PATTERN.test(trimmedBase64)) {
+      return { error: `Frame "${id}" contains invalid base64 image data.` };
     }
     if (typeof mimeType !== 'string' || !ALLOWED_MIME_TYPES.has(mimeType)) {
       return { error: `Frame "${id}" has unsupported mimeType "${String(mimeType)}".` };
     }
-    frames.push({ id: id.trim(), imageBase64: imageBase64.trim(), mimeType });
+    frames.push({ id: id.trim(), imageBase64: trimmedBase64, mimeType });
   }
   return { frames };
 }
@@ -412,16 +622,18 @@ async function scanWithGemini(frames: ScanFrameInput[]): Promise<AppraisalReadin
   const timeoutMs = parsePositiveIntEnv('GEMINI_TIMEOUT_MS', DEFAULT_GEMINI_TIMEOUT_MS);
   const { result: response } = await runWithModelFallback([primaryModel, backupModel], (modelId) =>
     withTimeout(
-      ai.models.generateContent({
-        model: modelId,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction: APPRAISAL_SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: APPRAISAL_RESPONSE_SCHEMA,
-        },
-      }),
+      (abortSignal) =>
+        ai.models.generateContent({
+          model: modelId,
+          contents: [{ role: 'user', parts }],
+          config: {
+            abortSignal,
+            systemInstruction: APPRAISAL_SYSTEM_INSTRUCTION,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: APPRAISAL_RESPONSE_SCHEMA,
+          },
+        }),
       timeoutMs,
       `Gemini scan (${modelId})`,
     ),
@@ -531,12 +743,24 @@ export async function handleScanAppraisal(
     return { status: 200, body: { results } };
   } catch (err) {
     const { status, message } = extractApiError(err);
-    // Do not consume daily scan budget when the server key is missing or upstream fails cleanly.
-    if (status >= 500) refundBudget = true;
+    // Refund daily scan budget on immediate server failures (e.g., missing API key or 503 unavailable),
+    // but NOT on 504 timeouts because an aborted Gemini call may still complete and incur usage.
+    if (status >= 500 && status !== 504) refundBudget = true;
     return { status, body: { error: message } };
   } finally {
     lease?.release(refundBudget);
   }
+}
+
+function parseTrustProxyEnv(): boolean | number {
+  const raw = process.env.TRUST_PROXY?.trim().toLowerCase();
+  if (raw === 'false' || raw === '0') return false;
+  if (raw === 'true') return true;
+  if (raw) {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 1;
 }
 
 export async function createServerApp(options?: {
@@ -546,8 +770,7 @@ export async function createServerApp(options?: {
 }) {
   const app = express();
   app.disable('x-powered-by');
-  const trustProxyRaw = process.env.TRUST_PROXY?.trim();
-  app.set('trust proxy', trustProxyRaw === 'false' ? false : trustProxyRaw === 'true' ? true : 1);
+  app.set('trust proxy', parseTrustProxyEnv());
 
   const inferredMode =
     options?.mode ??
@@ -570,19 +793,32 @@ export async function createServerApp(options?: {
     next();
   });
 
-  app.use(express.json({ limit: '16mb' }));
+  app.use(createCompressionMiddleware());
 
   const scanner = options?.scanner ?? scanWithGemini;
   const guard = options?.guard ?? new ScanGuard();
 
-  app.post('/api/scan-appraisal', async (req: Request, res: Response) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const result = await handleScanAppraisal(req.body, scanner, { ip, guard });
-    if (result.retryAfterSec !== undefined) {
-      res.setHeader('Retry-After', String(result.retryAfterSec));
-    }
-    res.status(result.status).json(result.body);
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      mode: inferredMode,
+      scannerConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    });
   });
+
+  app.post(
+    '/api/scan-appraisal',
+    express.json({ limit: '16mb' }),
+    async (req: Request, res: Response) => {
+      const ip = req.ip || req.socket.remoteAddress || 'unknown';
+      const result = await handleScanAppraisal(req.body, scanner, { ip, guard });
+      if (result.retryAfterSec !== undefined) {
+        res.setHeader('Retry-After', String(result.retryAfterSec));
+      }
+      res.status(result.status).json(result.body);
+    },
+  );
 
   // Return JSON errors for malformed JSON or oversized payloads on /api routes.
   app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -644,7 +880,25 @@ if (isMain) {
   const port = Number(process.env.PORT) || 3000;
   const host = '0.0.0.0';
   const app = await createServerApp();
-  app.listen(port, host, () => {
+  const server = app.listen(port, host, () => {
     console.log(`PKM-EVA server listening on http://${host}:${port}`);
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[PKM-EVA] Received ${signal}; shutting down gracefully...`);
+    const forceTimer = setTimeout(() => {
+      console.error('[PKM-EVA] Graceful shutdown timed out; forcing exit.');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+    server.close((err) => {
+      clearTimeout(forceTimer);
+      process.exit(err ? 1 : 0);
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }

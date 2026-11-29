@@ -1,19 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, CollectionFlags, Settings, Species } from './types';
 import { overallIV, parseIVs, validLevel } from './lib/calculator';
 import { copyGender, optionsFor, reachable, recommendation } from './lib/assessment';
-import { loadLocal, saveLocal } from './lib/storage';
+import {
+  loadLegacyLocal,
+  loadLocal,
+  loadSavedLibrary,
+  removeLocal,
+  saveLocal,
+  saveSavedLibrary,
+} from './lib/storage';
+import { formatHashRoute, parseHashRoute, type PageTab } from './lib/hashRoute';
 import { Selector } from './components/Selector';
 import { BrandMark, Icon } from './components/Icon';
 import { ResultCard } from './components/ResultCard';
 import { leagueNames } from './lib/leagueNames';
-import { DataPanel } from './components/DataPanel';
-import { TopPokemon } from './components/TopPokemon';
 import { PokemonPicture } from './components/PokemonPicture';
 import { IvInputPanel } from './components/IvInputPanel';
 import { SettingsPanels } from './components/SettingsPanels';
-import { SavedPanel, type Saved } from './components/SavedPanel';
-import { AppraisalScanner, type ScannedApplyPayload } from './components/AppraisalScanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppraisalScannerLauncher } from './components/scanner/AppraisalScannerLauncher';
+import type { ScannedApplyPayload } from './components/scanner/scannerHelpers';
 import { useServiceWorker } from './hooks/useServiceWorker';
 import { useCalculatorWorker } from './hooks/useCalculatorWorker';
 import { useLibraryEvaluator } from './hooks/useLibraryEvaluator';
@@ -23,6 +30,18 @@ import {
   sanitizeLibraryEntries,
   type LibraryEntry,
 } from './lib/library';
+
+const DataPanel = lazy(() =>
+  import('./components/DataPanel').then((m) => ({ default: m.DataPanel })),
+);
+const TopPokemon = lazy(() =>
+  import('./components/TopPokemon').then((m) => ({ default: m.TopPokemon })),
+);
+const SavedPanel = lazy(() =>
+  import('./components/SavedPanel').then((m) => ({ default: m.SavedPanel })),
+);
+
+type Saved = LibraryEntry;
 
 const defaults: Settings = {
   maxLevel: 50,
@@ -60,8 +79,12 @@ function initialSettings(): Settings {
   };
 }
 export default function App({ data }: { data: Catalog }) {
-  const [page, setPage] = useState<'assess' | 'top' | 'saved' | 'data'>('assess');
-  const [selectedId, setSelectedId] = useState('duskull');
+  const byId = useMemo(() => new Map(data.species.map((p) => [p.id, p])), [data]);
+  const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
+  const [page, setPage] = useState<PageTab>(initialRoute.page);
+  const [selectedId, setSelectedId] = useState(() =>
+    initialRoute.speciesId && byId.has(initialRoute.speciesId) ? initialRoute.speciesId : 'duskull',
+  );
   const [fields, setFields] = useState(['1', '12', '13']);
   const [edited, setEdited] = useState(false);
   const [settings, setSettings] = useState<Settings>(initialSettings);
@@ -73,14 +96,20 @@ export default function App({ data }: { data: Catalog }) {
     const r = loadLocal<unknown>('recent', ['duskull']);
     return Array.isArray(r) ? r.filter((x) => typeof x === 'string').slice(0, 6) : ['duskull'];
   });
-  const [saved, setSaved] = useState<Saved[]>(() =>
-    sanitizeLibraryEntries(loadLocal<unknown>('saved', [])),
-  );
-  const savedRef = useRef<Saved[]>(saved);
-  savedRef.current = saved;
+  const [initialSaved] = useState<{ entries: Saved[]; hadLegacy: boolean }>(() => {
+    const legacy = loadLegacyLocal<unknown>('saved');
+    if (legacy !== null) {
+      return { entries: sanitizeLibraryEntries(legacy), hadLegacy: true };
+    }
+    return { entries: [], hadLegacy: false };
+  });
+  const [saved, setSaved] = useState<Saved[]>(initialSaved.entries);
+  const savedRef = useRef<Saved[]>(initialSaved.entries);
+  const userMutatedSavedRef = useRef(false);
+  const didMountRouteRef = useRef(false);
+  const fromHashNavRef = useRef(false);
   const [toast, setToast] = useState('');
   const [filter, setFilter] = useState('All');
-  const byId = useMemo(() => new Map(data.species.map((p) => [p.id, p])), [data]);
   const selected = byId.get(selectedId) ?? data.species[0];
   const ivs = useMemo(() => parseIVs(fields.join('/')), [fields]);
   const levelValid = currentLevel === '' || validLevel(Number(currentLevel));
@@ -128,6 +157,80 @@ export default function App({ data }: { data: Catalog }) {
     : null;
 
   useEffect(() => {
+    savedRef.current = saved;
+  }, [saved]);
+
+  // Hydrate saved library from IndexedDB (or migrate legacy localStorage entries once).
+  useEffect(() => {
+    let live = true;
+    if (initialSaved.hadLegacy) {
+      void saveSavedLibrary(initialSaved.entries).then((ok) => {
+        if (ok) removeLocal('saved');
+      });
+      return () => {
+        live = false;
+      };
+    }
+    void loadSavedLibrary<unknown>().then((stored) => {
+      if (!live || !stored) return;
+      const hydrated = sanitizeLibraryEntries(stored);
+      if (!hydrated.length) return;
+      if (!userMutatedSavedRef.current) {
+        savedRef.current = hydrated;
+        setSaved(hydrated);
+      } else {
+        const current = savedRef.current;
+        const seenIds = new Set(current.map((e) => e.id));
+        const merged = [...current, ...hydrated.filter((e) => !seenIds.has(e.id))].slice(
+          0,
+          MAX_LIBRARY_ENTRIES,
+        );
+        savedRef.current = merged;
+        setSaved(merged);
+        void saveSavedLibrary(merged);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [initialSaved]);
+
+  // Sync active tab & selected species with URL hash for Back/Forward and deep links.
+  useEffect(() => {
+    if (!didMountRouteRef.current) {
+      didMountRouteRef.current = true;
+      return;
+    }
+    if (fromHashNavRef.current) {
+      fromHashNavRef.current = false;
+      return;
+    }
+    const nextHash = formatHashRoute(page, selectedId);
+    if (window.location.hash !== nextHash) {
+      const nextUrl = nextHash || `${window.location.pathname}${window.location.search}`;
+      window.history.pushState(null, '', nextUrl);
+    }
+  }, [page, selectedId]);
+
+  useEffect(() => {
+    const onNavigate = () => {
+      const next = parseHashRoute(window.location.hash);
+      fromHashNavRef.current = true;
+      setPage(next.page);
+      if (next.page === 'assess') {
+        const targetId = next.speciesId && byId.has(next.speciesId) ? next.speciesId : 'duskull';
+        setSelectedId(targetId);
+      }
+    };
+    window.addEventListener('popstate', onNavigate);
+    window.addEventListener('hashchange', onNavigate);
+    return () => {
+      window.removeEventListener('popstate', onNavigate);
+      window.removeEventListener('hashchange', onNavigate);
+    };
+  }, [byId]);
+
+  useEffect(() => {
     saveLocal('preferences', {
       maxLevel: settings.maxLevel,
       bestBuddy: settings.bestBuddy,
@@ -142,6 +245,15 @@ export default function App({ data }: { data: Catalog }) {
     const t = setTimeout(() => setToast(''), 5500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  function persistSaved(next: Saved[], errorMessage: string) {
+    userMutatedSavedRef.current = true;
+    savedRef.current = next;
+    setSaved(next);
+    void saveSavedLibrary(next).then((ok) => {
+      if (!ok) setToast(errorMessage);
+    });
+  }
 
   function choose(p: Species) {
     setSelectedId(p.id);
@@ -193,11 +305,9 @@ export default function App({ data }: { data: Catalog }) {
       version: data.version,
       verdict: verdict.verdict,
     };
-    const next = [entry, ...saved].slice(0, MAX_LIBRARY_ENTRIES);
-    if (saveLocal('saved', next)) {
-      setSaved(next);
-      setToast('Assessment saved on this device.');
-    } else setToast('Device storage is unavailable. This assessment could not be saved.');
+    const next = [entry, ...savedRef.current].slice(0, MAX_LIBRARY_ENTRIES);
+    persistSaved(next, 'Device storage is unavailable. This assessment could not be saved.');
+    setToast('Assessment saved on this device.');
   }
   function addToLibrary(
     incoming: LibraryEntry[],
@@ -225,33 +335,23 @@ export default function App({ data }: { data: Catalog }) {
       return { added: 0, skippedDuplicates };
     }
     const next = [...unique, ...current].slice(0, MAX_LIBRARY_ENTRIES);
-    if (saveLocal('saved', next)) {
-      savedRef.current = next;
-      setSaved(next);
-      if (!options?.silent) {
-        setToast(
-          `Added ${unique.length} Pokémon to your library${skippedDuplicates ? ` (${skippedDuplicates} duplicate skipped)` : ''}.`,
-        );
-      }
-      return { added: unique.length, skippedDuplicates };
+    persistSaved(next, 'Device storage is unavailable. Could not add to library.');
+    if (!options?.silent) {
+      setToast(
+        `Added ${unique.length} Pokémon to your library${skippedDuplicates ? ` (${skippedDuplicates} duplicate skipped)` : ''}.`,
+      );
     }
-    setToast('Device storage is unavailable. Could not add to library.');
-    return { added: 0, skippedDuplicates };
+    return { added: unique.length, skippedDuplicates };
   }
   function updateSavedEntry(id: string, updater: (entry: LibraryEntry) => LibraryEntry) {
-    const next = saved.map((e) => (e.id === id ? updater(e) : e));
-    if (saveLocal('saved', next)) setSaved(next);
-    else setToast('Could not update device storage.');
+    const next = savedRef.current.map((e) => (e.id === id ? updater(e) : e));
+    persistSaved(next, 'Could not update device storage.');
   }
   function removeSavedBulk(ids: string[]) {
     const drop = new Set(ids);
-    const next = saved.filter((x) => !drop.has(x.id));
-    if (saveLocal('saved', next)) {
-      setSaved(next);
-      setToast(
-        `Deleted ${ids.length} ${ids.length === 1 ? 'Pokémon' : 'Pokémon'} from your library.`,
-      );
-    } else setToast('Could not update device storage.');
+    const next = savedRef.current.filter((x) => !drop.has(x.id));
+    persistSaved(next, 'Could not update device storage.');
+    setToast(`Deleted ${ids.length} Pokémon from your library.`);
   }
   function openSaved(s: Saved) {
     const p = byId.get(s.speciesId);
@@ -271,9 +371,8 @@ export default function App({ data }: { data: Catalog }) {
       setToast('Saved assessment opened and recalculated with the current data snapshot.');
   }
   function removeSaved(id: string) {
-    const next = saved.filter((x) => x.id !== id);
-    if (saveLocal('saved', next)) setSaved(next);
-    else setToast('Could not update device storage.');
+    const next = savedRef.current.filter((x) => x.id !== id);
+    persistSaved(next, 'Could not update device storage.');
   }
   const shown = options.filter((o) => filter === 'All' || o.role === filter);
   return (
@@ -354,13 +453,14 @@ export default function App({ data }: { data: Catalog }) {
                     <h2>Your Pokémon</h2>
                     <span className="section-hint">Start here</span>
                   </div>
-                  <AppraisalScanner
-                    data={data}
-                    settings={settings}
-                    mode="assess"
-                    onApply={applyScan}
-                    onAddToLibrary={addToLibrary}
-                  />
+                  <ErrorBoundary title="Appraisal scanner unavailable.">
+                    <AppraisalScannerLauncher
+                      data={data}
+                      settings={settings}
+                      onApply={applyScan}
+                      onAddToLibrary={addToLibrary}
+                    />
+                  </ErrorBoundary>
                   <Selector
                     species={data.species}
                     byId={byId}
@@ -579,27 +679,39 @@ export default function App({ data }: { data: Catalog }) {
               </section>
             </div>
           </>
-        ) : page === 'top' ? (
-          <TopPokemon data={data} />
-        ) : page === 'data' ? (
-          <DataPanel data={data} />
         ) : (
-          <SavedPanel
-            data={data}
-            settings={settings}
-            saved={saved}
-            byId={byId}
-            evaluated={libraryEvaluated}
-            comparisons={libraryComparisons}
-            evaluating={libraryBusy}
-            onAssess={() => setPage('assess')}
-            onOpen={openSaved}
-            onRemove={removeSaved}
-            onBulkRemove={removeSavedBulk}
-            onUpdateEntry={updateSavedEntry}
-            onAddToLibrary={addToLibrary}
-            onNotify={setToast}
-          />
+          <ErrorBoundary key={page} title="This view could not load.">
+            <Suspense
+              fallback={
+                <section className="empty-state panel-loading" role="status">
+                  <p>Loading view…</p>
+                </section>
+              }
+            >
+              {page === 'top' ? (
+                <TopPokemon data={data} />
+              ) : page === 'data' ? (
+                <DataPanel data={data} />
+              ) : (
+                <SavedPanel
+                  data={data}
+                  settings={settings}
+                  saved={saved}
+                  byId={byId}
+                  evaluated={libraryEvaluated}
+                  comparisons={libraryComparisons}
+                  evaluating={libraryBusy}
+                  onAssess={() => setPage('assess')}
+                  onOpen={openSaved}
+                  onRemove={removeSaved}
+                  onBulkRemove={removeSavedBulk}
+                  onUpdateEntry={updateSavedEntry}
+                  onAddToLibrary={addToLibrary}
+                  onNotify={setToast}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
         )}
         <footer>
           <span>

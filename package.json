@@ -16,19 +16,22 @@
     "test": "vitest run",
     "test:ui": "playwright test",
     "data:update": "node scripts/update-data.mjs",
+    "data:refresh": "node scripts/refresh-data.mjs",
+    "data:prune": "node scripts/prune-snapshots.mjs",
     "data:validate": "node scripts/validate-data.mjs",
     "audit:gender": "node scripts/audit-gender.mjs",
     "moves:update": "node scripts/update-moves.mjs && node scripts/update-data.mjs --offline",
     "validate:independent": "node scripts/validate-independent.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings",
     "max:update": "node scripts/update-max.mjs && node scripts/update-max-support.mjs && node scripts/update-data.mjs --offline",
     "max:support:update": "node scripts/update-max-support.mjs && node scripts/update-data.mjs --offline"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
     "express": "^5.3.0",
-    "react": "^19.2.0",
+    "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
@@ -41,6 +44,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
+    "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

@@ -13,13 +13,45 @@ import {
 } from '../lib/library';
 import type { IVSuggestion } from '../lib/appraisalVerify';
 import { copyGender } from '../lib/assessment';
-import { overallIV } from '../lib/calculator';
 import { AppraisalScanner } from './AppraisalScanner';
 import { Icon } from './Icon';
+import { LibraryCard } from './library/LibraryCard';
 
 export type Saved = LibraryEntry;
 
 type FilterTab = 'All' | 'Keep' | 'NeedsFix' | 'Trade' | 'Review' | 'Transfer' | 'Outranked';
+
+function matchesFilterTab(
+  entry: LibraryEntry,
+  tab: FilterTab,
+  evaluated: Map<string, EvaluatedLibraryEntry>,
+  comparisons: Map<string, LibraryComparison>,
+): boolean {
+  const v = evaluated.get(entry.id)?.verdict?.verdict ?? entry.verdict;
+  const comp = comparisons.get(entry.id);
+  if (tab === 'All') return true;
+  if (tab === 'NeedsFix') return entry.cpStatus === 'mismatch';
+  if (tab === 'Outranked') return comp?.isFullyOutranked === true;
+  if (tab === 'Keep')
+    return (
+      entry.triage === 'keep' ||
+      (entry.triage !== 'transfer' && entry.triage !== 'trade' && v === 'Keep')
+    );
+  if (tab === 'Trade')
+    return (
+      entry.triage === 'trade' ||
+      (!entry.triage || entry.triage === 'undecided' ? v === 'Trade' : false)
+    );
+  if (tab === 'Transfer') return entry.triage === 'transfer' || v === 'Transfer';
+  if (tab === 'Review')
+    return (
+      v === 'Review' &&
+      entry.triage !== 'keep' &&
+      entry.triage !== 'trade' &&
+      entry.triage !== 'transfer'
+    );
+  return true;
+}
 
 function downloadText(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -73,36 +105,6 @@ export function SavedPanel({
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
-  const effectiveVerdict = (entry: LibraryEntry): string =>
-    evaluated.get(entry.id)?.verdict?.verdict ?? entry.verdict;
-
-  const matchesFilterTab = (entry: LibraryEntry, tab: FilterTab): boolean => {
-    const v = effectiveVerdict(entry);
-    const comp = comparisons.get(entry.id);
-    if (tab === 'All') return true;
-    if (tab === 'NeedsFix') return entry.cpStatus === 'mismatch';
-    if (tab === 'Outranked') return comp?.isFullyOutranked === true;
-    if (tab === 'Keep')
-      return (
-        entry.triage === 'keep' ||
-        (entry.triage !== 'transfer' && entry.triage !== 'trade' && v === 'Keep')
-      );
-    if (tab === 'Trade')
-      return (
-        entry.triage === 'trade' ||
-        (!entry.triage || entry.triage === 'undecided' ? v === 'Trade' : false)
-      );
-    if (tab === 'Transfer') return entry.triage === 'transfer' || v === 'Transfer';
-    if (tab === 'Review')
-      return (
-        v === 'Review' &&
-        entry.triage !== 'keep' &&
-        entry.triage !== 'trade' &&
-        entry.triage !== 'transfer'
-      );
-    return true;
-  };
-
   const tabCounts = useMemo(() => {
     const counts: Record<FilterTab, number> = {
       All: saved.length,
@@ -115,7 +117,7 @@ export function SavedPanel({
     };
     for (const entry of saved) {
       for (const tab of ['Keep', 'NeedsFix', 'Trade', 'Review', 'Transfer', 'Outranked'] as const) {
-        if (matchesFilterTab(entry, tab)) counts[tab]++;
+        if (matchesFilterTab(entry, tab, evaluated, comparisons)) counts[tab]++;
       }
     }
     return counts;
@@ -124,7 +126,7 @@ export function SavedPanel({
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return saved.filter((entry) => {
-      if (!matchesFilterTab(entry, filter)) return false;
+      if (!matchesFilterTab(entry, filter, evaluated, comparisons)) return false;
       const evalItem = evaluated.get(entry.id);
       if (roleFilter !== 'All') {
         if (!evalItem?.roles.some((r) => r.role === roleFilter)) return false;
@@ -436,178 +438,23 @@ export function SavedPanel({
             </div>
           ) : (
             <div className="saved-grid">
-              {visible.map((s) => {
-                const species = byId.get(s.speciesId);
-                const name = species?.name ?? s.speciesId;
-                const evalItem = evaluated.get(s.id);
-                const comp = comparisons.get(s.id);
-                const verdictLabel = evalItem?.verdict?.verdict ?? s.verdict;
-                const isSelected = activeSelected.has(s.id);
-                const topRoles = (evalItem?.roles ?? []).slice(0, 3);
-                const overall = overallIV(s.ivs);
-
-                return (
-                  <article className={`saved-card ${isSelected ? 'selected' : ''}`} key={s.id}>
-                    <div className="library-card-head">
-                      <label className="library-card-select">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          aria-label={`Select ${name} (${s.ivs.join('/')})`}
-                          onChange={() => toggleSelect(s.id)}
-                        />
-                        <span
-                          className={`library-verdict verdict-pill-${verdictLabel.toLowerCase()}`}
-                        >
-                          {verdictLabel}
-                        </span>
-                      </label>
-                      <span className="small-note">{s.date.slice(0, 10)}</span>
-                    </div>
-
-                    <h2>{name}</h2>
-
-                    <p className="library-card-stats">
-                      <b>{s.ivs.join(' / ')}</b> ({overall.toFixed(1)}%)
-                      {s.cp ? <> · CP {s.cp.toLocaleString()}</> : null}
-                      {s.settings.currentLevel !== undefined ? (
-                        <> · Lv {s.settings.currentLevel}</>
-                      ) : (
-                        <> · Level {s.settings.maxLevel + (s.settings.bestBuddy ? 1 : 0)} max</>
-                      )}
-                    </p>
-
-                    <div className="scan-badges">
-                      {s.cpStatus === 'verified' && s.cp && (
-                        <span className="scan-badge verified">
-                          <Icon name="check" size={12} />
-                          CP {s.cp.toLocaleString()} verified
-                        </span>
-                      )}
-                      {s.cpStatus === 'mismatch' && (
-                        <span className="scan-badge mismatch">
-                          <Icon name="info" size={12} />
-                          CP mismatch
-                        </span>
-                      )}
-                      {species?.shadow && <span className="scan-flag">Shadow</span>}
-                      {s.flags.shiny && <span className="scan-flag">Shiny</span>}
-                      {s.flags.costume && <span className="scan-flag">Costume</span>}
-                      {s.flags.maxBattle && <span className="scan-flag">Max</span>}
-                      {s.flags.alreadyTraded && <span className="scan-flag">Traded</span>}
-                    </div>
-
-                    {s.candidateIds && s.candidateIds.length > 1 && (
-                      <div
-                        className="scan-chip-row"
-                        role="group"
-                        aria-label={`Form options for ${name}`}
-                      >
-                        {s.candidateIds.map((cid) => {
-                          const cand = byId.get(cid);
-                          if (!cand) return null;
-                          return (
-                            <button
-                              key={cid}
-                              type="button"
-                              aria-pressed={s.speciesId === cid}
-                              className={s.speciesId === cid ? 'scan-chip active' : 'scan-chip'}
-                              onClick={() => switchEntryForm(s, cid)}
-                            >
-                              {cand.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {s.cpStatus === 'mismatch' && s.suggestions && s.suggestions.length > 0 && (
-                      <div className="scan-mismatch-box">
-                        {s.cpReason && <p className="inline-warning">{s.cpReason}</p>}
-                        <div className="scan-chip-row">
-                          {s.suggestions.slice(0, 4).map((suggestion) => (
-                            <button
-                              key={`${suggestion.ivs.join('/')}-${suggestion.level}`}
-                              type="button"
-                              className="scan-chip suggestion"
-                              onClick={() => applyInlineSuggestion(s, suggestion)}
-                            >
-                              <b>{suggestion.ivs.join('/')}</b> · Lv {suggestion.level}{' '}
-                              <small>({suggestion.changes.join(', ')})</small>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {topRoles.length > 0 && (
-                      <ul className="library-roles">
-                        {topRoles.map((r) => (
-                          <li key={r.roleKey} className={r.meetsPreference ? 'good' : ''}>
-                            {r.label}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {comp && comp.leaderRoles.length > 0 && (
-                      <p className="library-standing leader">
-                        #1 in library for{' '}
-                        {comp.leaderRoles
-                          .slice(0, 2)
-                          .map((r) => `${r.targetName} ${r.role}`)
-                          .join(', ')}
-                      </p>
-                    )}
-                    {comp && comp.leaderRoles.length === 0 && comp.outrankedBy.length > 0 && (
-                      <p className="library-standing outranked">
-                        Outranked in {comp.outrankedBy[0].targetName} {comp.outrankedBy[0].role} by{' '}
-                        {comp.outrankedBy[0].winnerLabel} ({comp.outrankedBy[0].winnerMetric})
-                      </p>
-                    )}
-
-                    <div
-                      className="library-triage-row"
-                      role="group"
-                      aria-label={`Decision for ${name}`}
-                    >
-                      {(
-                        [
-                          ['keep', 'Keep'],
-                          ['trade', 'Trade'],
-                          ['transfer', 'Transfer'],
-                        ] as const
-                      ).map(([val, label]) => (
-                        <button
-                          key={val}
-                          type="button"
-                          aria-pressed={s.triage === val}
-                          className={`library-triage-btn triage-${val} ${s.triage === val ? 'active' : ''}`}
-                          onClick={() => setEntryTriage(s, val)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <span className="small-note">Data {s.version}</span>
-
-                    <div className="library-card-footer">
-                      <button type="button" onClick={() => onOpen(s)}>
-                        Open assessment <Icon name="arrow" size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Remove saved ${name}`}
-                        onClick={() => onRemove(s.id)}
-                      >
-                        <Icon name="close" size={18} />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+              {visible.map((s) => (
+                <LibraryCard
+                  key={s.id}
+                  entry={s}
+                  species={byId.get(s.speciesId)}
+                  byId={byId}
+                  evalItem={evaluated.get(s.id)}
+                  comp={comparisons.get(s.id)}
+                  isSelected={activeSelected.has(s.id)}
+                  onToggleSelect={toggleSelect}
+                  onSwitchForm={switchEntryForm}
+                  onApplySuggestion={applyInlineSuggestion}
+                  onSetTriage={setEntryTriage}
+                  onOpen={onOpen}
+                  onRemove={onRemove}
+                />
+              ))}
             </div>
           )}
         </>
