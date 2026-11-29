@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectiveMax } from '../lib/calculator';
 import type { Catalog, IVResult, IVs, Option, Settings } from '../types';
-import type { CalculationRequest, CalculationResponse } from '../worker/calculator.worker';
+import { postEvaluator, subscribeEvaluator } from '../worker/client';
 
 type WorkerResolution = {
   key: string;
@@ -25,7 +25,6 @@ export function useCalculatorWorker({
   currentLevel: string;
 }) {
   const [resolved, setResolved] = useState<WorkerResolution>({ key: '', results: {}, error: '' });
-  const worker = useRef<Worker | null>(null);
   const serial = useRef(0);
   const activeKeyRef = useRef('');
 
@@ -54,33 +53,32 @@ export function useCalculatorWorker({
   );
 
   useEffect(() => {
-    const w = new Worker(new URL('../worker/calculator.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    worker.current = w;
-    w.onmessage = (event: MessageEvent<CalculationResponse>) => {
-      if (event.data.id !== serial.current) return;
-      setResolved({
-        key: activeKeyRef.current,
-        results: event.data.results ?? {},
-        error: event.data.error ?? '',
-      });
-    };
-    w.onerror = () => {
-      setResolved({
-        key: activeKeyRef.current,
-        results: {},
-        error: 'The calculator could not start. Reload the app to try again.',
-      });
-    };
-    return () => w.terminate();
+    return subscribeEvaluator(
+      'assess',
+      (res) => {
+        if (res.id !== serial.current) return;
+        setResolved({
+          key: activeKeyRef.current,
+          results: res.results ?? {},
+          error: res.error ?? '',
+        });
+      },
+      () => {
+        setResolved({
+          key: activeKeyRef.current,
+          results: {},
+          error: 'The calculator could not start. Reload the app to try again.',
+        });
+      },
+    );
   }, []);
 
   useEffect(() => {
     const requestId = ++serial.current;
     activeKeyRef.current = requestKey;
     if (!requestKey || !ivs) return;
-    const request: CalculationRequest = {
+    postEvaluator({
+      kind: 'assess',
       id: requestId,
       version: data.version,
       ivs,
@@ -98,8 +96,7 @@ export function useCalculatorWorker({
           cpm: data.cpm,
         },
       })),
-    };
-    worker.current?.postMessage(request);
+    });
   }, [requestKey, ivs, pvp, data, settings, currentLevel]);
 
   const isCurrent = Boolean(requestKey) && resolved.key === requestKey;

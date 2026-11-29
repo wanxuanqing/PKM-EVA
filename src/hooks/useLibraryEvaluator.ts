@@ -9,11 +9,8 @@ import {
   type LibraryComparison,
   type LibraryEntry,
 } from '../lib/library';
-import type {
-  LibraryBatchItem,
-  LibraryBatchRequest,
-  LibraryBatchResponse,
-} from '../worker/library.worker';
+import { postEvaluator, subscribeEvaluator } from '../worker/client';
+import type { LibraryBatchItem } from '../worker/evaluator.worker';
 
 export function useLibraryEvaluator({
   entries,
@@ -28,15 +25,8 @@ export function useLibraryEvaluator({
 }) {
   const [calcsByEntry, setCalcsByEntry] = useState<Record<string, Record<string, IVResult>>>({});
   const [completedKey, setCompletedKey] = useState('');
-  const workerRef = useRef<Worker | null>(null);
   const serial = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-    };
-  }, []);
+  const activeKeyRef = useRef('');
 
   const plan = useMemo(() => {
     if (!active || !entries.length) {
@@ -81,23 +71,28 @@ export function useLibraryEvaluator({
   }, [entries, data, byId, active]);
 
   useEffect(() => {
+    if (!active) return;
+    return subscribeEvaluator(
+      'library',
+      (res) => {
+        if (res.id !== serial.current) return;
+        setCalcsByEntry((prev) => ({ ...prev, ...res.results }));
+        if (res.done) setCompletedKey(activeKeyRef.current);
+      },
+      () => setCompletedKey(activeKeyRef.current),
+    );
+  }, [active]);
+
+  useEffect(() => {
     if (!plan.key) return;
     const requestId = ++serial.current;
-    const requestKey = plan.key;
-    if (!workerRef.current) {
-      workerRef.current = new Worker(new URL('../worker/library.worker.ts', import.meta.url), {
-        type: 'module',
-      });
-    }
-    const worker = workerRef.current;
-    worker.onmessage = (event: MessageEvent<LibraryBatchResponse>) => {
-      if (event.data.id !== serial.current) return;
-      setCalcsByEntry((prev) => ({ ...prev, ...event.data.results }));
-      if (event.data.done) setCompletedKey(requestKey);
-    };
-    worker.onerror = () => setCompletedKey(requestKey);
-    const req: LibraryBatchRequest = { id: requestId, version: data.version, items: plan.items };
-    worker.postMessage(req);
+    activeKeyRef.current = plan.key;
+    postEvaluator({
+      kind: 'library',
+      id: requestId,
+      version: data.version,
+      items: plan.items,
+    });
   }, [plan.key, plan.items, data.version]);
 
   const evaluated = useMemo(() => {

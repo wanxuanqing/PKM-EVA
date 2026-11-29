@@ -1,4 +1,35 @@
 /* Unified Pokémon Library */
+.saved-panel > .empty-state {
+  margin-top: 30px;
+  padding: 55px 20px;
+}
+.saved-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 27px;
+}
+.saved-card {
+  padding: 22px;
+  border: 1px solid #dce5cd;
+  border-radius: 13px;
+  background: #fffefa;
+}
+.saved-card h2 {
+  font-size: 20px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.saved-card p {
+  font-size: 14px;
+  color: #506041;
+  margin: 8px 0;
+}
+.saved-card .small-note {
+  display: block;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 .library-import-box {
   max-width: 680px;
   margin-bottom: 20px;
@@ -201,7 +232,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
+}
+.library-card-footer button:not(.icon-button) {
+  margin: 0;
+  background: var(--green);
+  color: #fff;
+  border-radius: 7px;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
 }
 @media (max-width: 600px) {
   .library-search-row {

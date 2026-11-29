@@ -33,9 +33,18 @@ describe('refresh-lib snapshot pruning, gym parsing, and catalog diff', () => {
       { name: 'sources-333333333333.json.gz', size: 1000, mtimeMs: 3000 },
     ];
 
+    const auditFiles = [
+      { name: 'audit-2026-10-01-aaa111.json', size: 100, mtimeMs: 1000 },
+      { name: 'audit-2026-11-01-bbb222.json', size: 100, mtimeMs: 2000 },
+      { name: 'audit-2026-11-22-ddd444.json', size: 100, mtimeMs: 4000 },
+      { name: 'audit-2026-11-29-active.json', size: 100, mtimeMs: 5000 },
+    ];
+
     const plan = planSnapshotPrune({
       archiveFiles,
       rawFiles,
+      auditFiles,
+      activeCatalogVersion: '2026-11-29-active',
       activeRawFile: 'data/raw/sources-111111111111.json.gz',
       protectedArchiveVersions: ['2026-10-01-aaa111'],
       keepArchiveVersions: 2,
@@ -58,6 +67,11 @@ describe('refresh-lib snapshot pruning, gym parsing, and catalog diff', () => {
     ]);
     expect(plan.deleteRaw.map((f: { name: string }) => f.name)).toEqual([
       'sources-222222222222.json.gz',
+    ]);
+
+    // Orphaned audit JSON deleted while active and retained archive audits stay intact
+    expect(plan.deleteAudit.map((f: { name: string }) => f.name)).toEqual([
+      'audit-2026-11-01-bbb222.json',
     ]);
   });
 

@@ -2,14 +2,14 @@ import { readdir, readFile, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { parseArchiveVersion, planSnapshotPrune } from './refresh-lib.mjs';
+import { parseArchiveVersion, parseAuditVersion, planSnapshotPrune } from './refresh-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-async function statDir(dir) {
+async function statDir(dir, filterFn = () => true) {
   let names;
   try {
-    names = await readdir(dir);
+    names = (await readdir(dir)).filter(filterFn);
   } catch {
     return [];
   }
@@ -27,6 +27,7 @@ export async function pruneSnapshots({
   keepArchiveVersions = 2,
   keepRawBundles = 2,
 } = {}) {
+  const currentPtr = JSON.parse(await readFile(resolve(root, 'src/data/current.json'), 'utf8'));
   const sourcePtr = JSON.parse(await readFile(resolve(root, 'data/sources-current.json'), 'utf8'));
   const protectedArchiveVersions = [];
 
@@ -44,16 +45,22 @@ export async function pruneSnapshots({
 
   const archiveFiles = await statDir(resolve(root, 'data/archive'));
   const rawFiles = await statDir(resolve(root, 'data/raw'));
+  const auditFiles = await statDir(
+    resolve(root, 'data'),
+    (name) => parseAuditVersion(name) !== null,
+  );
   const plan = planSnapshotPrune({
     archiveFiles,
     rawFiles,
+    auditFiles,
+    activeCatalogVersion: currentPtr.version,
     activeRawFile: sourcePtr.file,
     protectedArchiveVersions,
     keepArchiveVersions,
     keepRawBundles,
   });
 
-  const toDelete = [...plan.deleteArchive, ...plan.deleteRaw];
+  const toDelete = [...plan.deleteArchive, ...plan.deleteRaw, ...plan.deleteAudit];
   if (!dryRun) {
     for (const file of toDelete) {
       await unlink(file.fullPath);
@@ -67,6 +74,7 @@ export async function pruneSnapshots({
     keptRawFiles: plan.keepRaw.map((f) => f.name),
     deletedArchiveCount: plan.deleteArchive.length,
     deletedRawCount: plan.deleteRaw.length,
+    deletedAuditCount: plan.deleteAudit.length,
     freedMB: Number((freedBytes / (1024 * 1024)).toFixed(2)),
   };
 }
