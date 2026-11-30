@@ -11,6 +11,8 @@ import { matchAppraisalSpecies, verifyAppraisalStats } from '../src/lib/appraisa
 import {
   computeResizeDimensions,
   extractUiBandsFromRgba,
+  hasAppraisalOverlayFromRgba,
+  hasSplitCardSeamFromRgba,
   selectSettledNovelIndices,
   signatureDifference,
   type BandSignature,
@@ -159,41 +161,111 @@ describe('frameExtract helpers', () => {
     expect(uncropped.dstH).toBe(1000);
   });
 
-  it('ignores animated center pixels while detecting top/bottom UI band changes', () => {
-    const w = 10;
+  it('ignores animated top sky/wings, detects Name+IV bar changes, and rejects storage grids and mid-swipe seams', () => {
+    const w = 40;
     const h = 100;
-    const makeFrame = (topVal: number, midVal: number, botVal: number) => {
+    const makeFrame = (
+      skyRgb: [number, number, number],
+      nameVal: number,
+      ivBarRgb: [number, number, number],
+      leaderRgb: [number, number, number],
+      seamX?: number,
+    ) => {
       const rgba = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) {
-        const v = y < 20 ? topVal : y < 62 ? midVal : botVal;
         for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4;
-          rgba[i] = v;
-          rgba[i + 1] = v;
-          rgba[i + 2] = v;
+          let r = 245;
+          let g = 245;
+          let b = 245;
+          if (y < 36) {
+            [r, g, b] = skyRgb;
+          } else if (seamX !== undefined && y >= 38 && y < 65 && Math.abs(x - seamX) <= 1) {
+            // Vertical colored backdrop seam cutting between two sliding white cards
+            [r, g, b] = skyRgb;
+          } else if (y >= 41 && y < 51 && x >= 7 && x < 33) {
+            r = g = b = nameVal;
+          } else if (y >= 70 && y < 87 && x >= 2 && x < 21) {
+            // Bottom-left white IV card with a horizontal IV bar strip in the middle rows
+            if (y >= 75 && y < 80 && x >= 4 && x < 18) {
+              [r, g, b] = ivBarRgb;
+            } else {
+              r = g = b = 250;
+            }
+          } else if (y >= 66 && y < 86 && x >= 22 && x < 38) {
+            [r, g, b] = leaderRgb;
+          }
+          rgba[i] = r;
+          rgba[i + 1] = g;
+          rgba[i + 2] = b;
           rgba[i + 3] = 255;
         }
       }
-      return extractUiBandsFromRgba(rgba, w, h);
+      return { rgba, sig: extractUiBandsFromRgba(rgba, w, h) };
     };
-    const idle1 = makeFrame(200, 40, 240);
-    const idle2 = makeFrame(200, 220, 240); // center 3D model animated wildly
-    const nextPokemon = makeFrame(120, 40, 180);
 
-    expect(signatureDifference(idle1, idle2)).toBe(0);
-    expect(signatureDifference(idle1, nextPokemon)).toBeGreaterThan(0.2);
+    const idle1 = makeFrame([60, 110, 180], 220, [238, 152, 62], [180, 140, 40]);
+    // Flapping wings / Dynamax clouds / sparkles animate wildly in the top 0%–36% sky
+    const idle2 = makeFrame([230, 80, 140], 220, [238, 152, 62], [180, 140, 40]);
+    // Different Pokémon: same species name brightness, orange IV bar becomes empty gray track
+    const nextPokemon = makeFrame([60, 110, 180], 220, [224, 224, 224], [180, 140, 40]);
+    // White Pokémon storage grid (all-white top sky & bottom-right)
+    const storageGrid = makeFrame([248, 248, 248], 248, [248, 248, 248], [248, 248, 248]);
+    // Mid-swipe split card with vertical backdrop seam at x = 18
+    const midSwipe = makeFrame([60, 110, 180], 220, [238, 152, 62], [180, 140, 40], 18);
+
+    expect(signatureDifference(idle1.sig, idle2.sig)).toBe(0);
+    expect(signatureDifference(idle1.sig, nextPokemon.sig)).toBeGreaterThan(0.05);
+    expect(hasSplitCardSeamFromRgba(idle1.rgba, w, h)).toBe(false);
+    expect(hasSplitCardSeamFromRgba(midSwipe.rgba, w, h)).toBe(true);
+    expect(hasAppraisalOverlayFromRgba(idle1.rgba, w, h)).toBe(true);
+    expect(hasAppraisalOverlayFromRgba(storageGrid.rgba, w, h)).toBe(false);
+    expect(hasAppraisalOverlayFromRgba(midSwipe.rgba, w, h)).toBe(false);
+    expect(midSwipe.sig.isMidSwipe).toBe(true);
+    expect(midSwipe.sig.hasAppraisalCard).toBe(false);
   });
 
-  it('selects dwell-end settled novel keyframes, skips mid-swipe frames, and caps at 500', () => {
-    const sig = (v: number): BandSignature => ({
-      top: new Uint8Array(20).fill(v),
-      bottom: new Uint8Array(20).fill(v),
-      hasAppraisalCard: true,
+  it('tracks static-card dwells across animating IV bars, preserves swipe-separated twins, and caps at 500', () => {
+    const sig = (
+      topVal: number,
+      bottomVal = topVal,
+      opts?: { card?: boolean; midSwipe?: boolean },
+    ): BandSignature => ({
+      top: new Uint8Array(20).fill(topVal),
+      bottom: new Uint8Array(20).fill(bottomVal),
+      hasAppraisalCard: opts?.card ?? true,
+      isMidSwipe: opts?.midSwipe ?? false,
     });
-    // Settled A (0,1,2 -> picks dwell-end 2), mid-swipe (3), settled B (4,5 -> picks dwell-end 5)
-    const sequence = [sig(20), sig(21), sig(20), sig(90), sig(180), sig(181)];
-    const selected = selectSettledNovelIndices(sequence, 'balanced');
-    expect(selected).toEqual([2, 5]);
+    // Settled A while IV bars animate (0,1,2 -> picks dwell-end 2),
+    // mid-swipe seam (3 -> rejected & marks swipe),
+    // settled B (4,5 -> picks dwell-end 5),
+    // mid-swipe seam (6 -> marks swipe),
+    // settled near-identical twin B2 (7,8 -> 1-unit diff still kept after explicit card swipe)
+    const sequence = [
+      sig(20, 40),
+      sig(20, 90),
+      sig(20, 140),
+      sig(90, 90, { card: false, midSwipe: true }),
+      sig(180, 150),
+      sig(180, 180),
+      sig(120, 120, { card: false, midSwipe: true }),
+      sig(181, 181),
+      sig(181, 181),
+    ];
+    const selected = selectSettledNovelIndices(sequence, 'balanced', 500, { appraisalOnly: true });
+    expect(selected).toEqual([2, 5, 8]);
+
+    // Un-swiped early/settled split on the same Pokémon upgrades in place instead of duplicating
+    const unswipedSplit = [
+      sig(60, 40),
+      sig(60, 40),
+      sig(64, 80), // tiny jitter without a swipe
+      sig(60, 160),
+      sig(60, 160),
+    ];
+    expect(
+      selectSettledNovelIndices(unswipedSplit, 'balanced', 500, { appraisalOnly: true }),
+    ).toEqual([4]);
 
     // Cap at 500 even with 560 distinct settled pairs
     const many: BandSignature[] = [];

@@ -16,7 +16,7 @@ const DEFAULT_MODEL_ID = 'gemini-4-hydrogen';
 const BACKUP_MODEL_ID = 'gemini-3.8-flash';
 const RETRYABLE_STATUSES = new Set([429, 500, 503, 504]);
 const MAX_RETRIES_PER_MODEL = 1;
-const DEFAULT_GEMINI_TIMEOUT_MS = 45_000;
+const DEFAULT_GEMINI_TIMEOUT_MS = 30_000;
 
 export const APPRAISAL_SYSTEM_INSTRUCTION = `You are a precision visual reader for Pokémon GO appraisal screenshots.
 Your ONLY job is to accurately read what is visible in each screenshot into structured JSON. Do NOT compute battle rankings or keep/transfer advice.

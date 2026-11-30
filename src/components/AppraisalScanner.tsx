@@ -35,7 +35,76 @@ import {
 
 export type { ScannedApplyPayload };
 
-const CHUNK_SIZE = 4;
+const CHUNK_SIZE = 6;
+const CLIENT_CHUNK_TIMEOUT_MS = 75_000;
+const MAX_CHUNK_RETRIES = 2;
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
+function waitAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(new DOMException('Scan aborted', 'AbortError'));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Scan aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function fetchScanChunk(
+  payload: { frames: ScanFrameInput[] },
+  userSignal: AbortSignal,
+): Promise<{ ok: boolean; status: number; retryAfterSec: number | null; body: unknown }> {
+  const chunkController = new AbortController();
+  let timedOut = false;
+  const onUserAbort = () => chunkController.abort();
+  if (userSignal.aborted) throw new DOMException('Scan aborted', 'AbortError');
+  userSignal.addEventListener('abort', onUserAbort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    chunkController.abort();
+  }, CLIENT_CHUNK_TIMEOUT_MS);
+
+  try {
+    const response = await fetch('/api/scan-appraisal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: chunkController.signal,
+    });
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    const rawRetry = response.headers.get('Retry-After');
+    const parsedRetry = rawRetry ? Number.parseInt(rawRetry, 10) : Number.NaN;
+    const retryAfterSec = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : null;
+    return { ok: response.ok, status: response.status, retryAfterSec, body };
+  } catch (err) {
+    if (userSignal.aborted) throw new DOMException('Scan aborted', 'AbortError');
+    if (timedOut) {
+      const timeoutErr = new Error(
+        `Scan request timed out after ${Math.round(CLIENT_CHUNK_TIMEOUT_MS / 1000)}s.`,
+      ) as Error & { retryable?: boolean };
+      timeoutErr.retryable = true;
+      throw timeoutErr;
+    }
+    const netErr = new Error(
+      err instanceof Error ? err.message : 'Network error while contacting scanner.',
+    ) as Error & { retryable?: boolean };
+    netErr.retryable = true;
+    throw netErr;
+  } finally {
+    clearTimeout(timer);
+    userSignal.removeEventListener('abort', onUserAbort);
+  }
+}
 
 export function AppraisalScanner({
   data,
@@ -292,8 +361,10 @@ export function AppraisalScanner({
     };
 
     try {
+      const totalChunks = Math.ceil(selectedFrames.length / CHUNK_SIZE);
       for (let start = 0; start < selectedFrames.length; start += CHUNK_SIZE) {
         if (controller.signal.aborted) break;
+        const chunkIndex = Math.floor(start / CHUNK_SIZE) + 1;
         const chunk = selectedFrames.slice(start, start + CHUNK_SIZE);
         const payload: { frames: ScanFrameInput[] } = {
           frames: chunk.map((f) => ({
@@ -303,34 +374,64 @@ export function AppraisalScanner({
           })),
         };
 
-        const response = await fetch('/api/scan-appraisal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
+        let parsed: ScanAppraisalResponse | null = null;
+        for (let attempt = 0; attempt <= MAX_CHUNK_RETRIES; attempt++) {
+          if (controller.signal.aborted) break;
+          try {
+            const res = await fetchScanChunk(payload, controller.signal);
+            if (!res.ok) {
+              const message =
+                res.body &&
+                typeof res.body === 'object' &&
+                typeof (res.body as { error?: unknown }).error === 'string'
+                  ? (res.body as { error: string }).error
+                  : `Scanner endpoint returned HTTP ${res.status}. Make sure the Express server is running with GEMINI_API_KEY configured.`;
+              const isMissingKey =
+                res.status === 503 && message.toLowerCase().includes('gemini_api_key');
+              const isDailyCap = res.status === 429 && message.toLowerCase().includes('daily');
+              if (
+                RETRYABLE_HTTP_STATUSES.has(res.status) &&
+                !isMissingKey &&
+                !isDailyCap &&
+                attempt < MAX_CHUNK_RETRIES
+              ) {
+                const waitSec =
+                  res.status === 429
+                    ? Math.min(30, Math.max(2, res.retryAfterSec ?? 6))
+                    : (attempt + 1) * 3;
+                setStatusNote(
+                  `${res.status === 429 ? 'Rate limit pause' : 'Temporary server busy'} on batch ${chunkIndex}/${totalChunks} — retrying in ${waitSec}s…`,
+                );
+                await waitAbortable(waitSec * 1000, controller.signal);
+                setStatusNote('');
+                continue;
+              }
+              throw new Error(message);
+            }
 
-        let body: unknown = null;
-        try {
-          body = await response.json();
-        } catch {
-          body = null;
+            const candidate = res.body as ScanAppraisalResponse;
+            if (!candidate || !Array.isArray(candidate.results)) {
+              throw new Error('Server returned an unexpected scanner response.');
+            }
+            parsed = candidate;
+            break;
+          } catch (attemptErr) {
+            if ((attemptErr as { name?: string })?.name === 'AbortError') throw attemptErr;
+            const retryable = Boolean((attemptErr as { retryable?: boolean })?.retryable);
+            if (retryable && attempt < MAX_CHUNK_RETRIES) {
+              const waitSec = (attempt + 1) * 3;
+              setStatusNote(
+                `Connection hiccup on batch ${chunkIndex}/${totalChunks} — retrying in ${waitSec}s…`,
+              );
+              await waitAbortable(waitSec * 1000, controller.signal);
+              setStatusNote('');
+              continue;
+            }
+            throw attemptErr;
+          }
         }
 
-        if (!response.ok) {
-          const message =
-            body &&
-            typeof body === 'object' &&
-            typeof (body as { error?: unknown }).error === 'string'
-              ? (body as { error: string }).error
-              : `Scanner endpoint returned HTTP ${response.status}. Make sure the Express server is running with GEMINI_API_KEY configured.`;
-          throw new Error(message);
-        }
-
-        const parsed = body as ScanAppraisalResponse;
-        if (!parsed || !Array.isArray(parsed.results)) {
-          throw new Error('Server returned an unexpected scanner response.');
-        }
+        if (!parsed) break;
 
         const chunkById = new Map<string, AppraisalReading>();
         for (const r of parsed.results) {
@@ -549,7 +650,7 @@ export function AppraisalScanner({
               <span>
                 {extractProgress?.phase === 'video'
                   ? extractProgress.framesFound > 0
-                    ? `Capturing keyframes (${extractProgress.framesFound} ready)…`
+                    ? `Capturing keyframes (${extractProgress.framesFound}/${extractProgress.total})…`
                     : `Analyzing recording locally (${extractProgress.current}/${extractProgress.total})…`
                   : 'Resizing screenshots locally…'}
               </span>
