@@ -73,7 +73,7 @@ export type LibraryComparison = {
   isFullyOutranked: boolean;
 };
 
-export const MAX_LIBRARY_ENTRIES = 2500;
+export const MAX_LIBRARY_ENTRIES = 10_000;
 
 export function isProtectedCopy(entry: LibraryEntry): boolean {
   const f = entry.flags;
@@ -524,7 +524,17 @@ export function exportLibraryCsv(
 
 export function exportLibraryJson(entries: LibraryEntry[]): string {
   return (
-    JSON.stringify({ schema: 1, exportedAt: new Date().toISOString(), entries }, null, 2) + '\n'
+    JSON.stringify(
+      {
+        schema: 1,
+        app: 'pkm-eva',
+        exportedAt: new Date().toISOString(),
+        count: entries.length,
+        entries,
+      },
+      null,
+      2,
+    ) + '\n'
   );
 }
 

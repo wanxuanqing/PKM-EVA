@@ -104,6 +104,14 @@
 .library-btn:hover:not(:disabled) {
   background: #eaf1e8;
 }
+.library-btn.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fffefa;
+}
+.library-btn.primary:hover:not(:disabled) {
+  background: #123129;
+}
 .library-btn.danger {
   background: #95422b;
   border-color: #95422b;
@@ -111,6 +119,78 @@
 }
 .library-btn.danger:hover:not(:disabled) {
   background: #7c3521;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+.empty-state .empty-state-actions button {
+  margin-top: 0;
+}
+.empty-state .empty-state-actions .library-btn {
+  background: #f7f8f2;
+  border: 1px solid var(--line);
+  color: var(--green);
+  padding: 10px 16px;
+}
+.empty-state .empty-state-actions .library-btn:hover:not(:disabled) {
+  background: #eaf1e8;
+}
+.library-undo-banner,
+.library-backup-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.library-undo-banner {
+  background: #f7f2e7;
+  border-color: #decda8;
+  color: #4f3a18;
+  font-size: 13px;
+  font-weight: 600;
+}
+.library-backup-bar.needs-backup {
+  background: #f7f9f2;
+  border-color: #c7ddc9;
+}
+.library-backup-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #2c3e35;
+  min-width: 0;
+}
+.library-backup-copy strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.library-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.library-restore-prompt {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: #2c3e35;
 }
 .saved-card.selected {
   border-color: var(--green);

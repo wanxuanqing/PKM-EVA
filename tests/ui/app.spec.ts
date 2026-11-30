@@ -1202,6 +1202,23 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   expect(storedRaw).not.toContain('data:image/');
   expect(await page.evaluate(() => localStorage.getItem('pkm-eva:saved'))).toBeNull();
 
+  await expect(
+    page.getByText('3 Pokémon stored only in this browser', { exact: false }),
+  ).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Back up (.json)', exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^pkm-eva-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const backupPath = await download.path();
+  expect(backupPath).toBeTruthy();
+  const backupJson = await readFile(backupPath!, 'utf8');
+  expect(backupJson).toContain('"app": "pkm-eva"');
+  expect(backupJson).toContain('"count": 3');
+  await expect(page.getByRole('region', { name: 'Local library backup' })).toContainText(
+    '(3 Pokémon).',
+  );
+
   await page.getByLabel('Select Duskull (14/1/2)').check();
   await page.getByRole('button', { name: 'Delete selected (1)', exact: true }).click();
   await expect(page.locator('.saved-card')).toHaveCount(2);
@@ -1210,6 +1227,41 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   await page.getByRole('button', { name: 'Delete selected (2)', exact: true }).click();
   await expect(page.locator('.saved-card')).toHaveCount(0);
   await expect(page.getByText('A home for your keepers.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Load backup (.json)', exact: true }),
+  ).toBeVisible();
+
+  // Undo restores the accidentally deleted entries in one tap
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(2);
+
+  // Clear all again and reload from the downloaded local backup JSON on an empty library
+  await page.getByRole('button', { name: 'Select all (2)', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete selected (2)', exact: true }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(0);
+
+  await page.getByLabel('Load library backup JSON').setInputFiles({
+    name: 'pkm-eva-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(backupJson, 'utf8'),
+  });
+  await expect(page.locator('.saved-card')).toHaveCount(3);
+  await expect(page.locator('.saved-card', { hasText: 'Mewtwo' })).toContainText(
+    `CP ${exactCp.toLocaleString()} verified`,
+  );
+
+  // Loading a backup onto a non-empty library offers Merge vs Replace cleanly
+  await page.getByLabel('Load library backup JSON').setInputFiles({
+    name: 'pkm-eva-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(backupJson, 'utf8'),
+  });
+  await expect(
+    page.getByRole('button', { name: 'Merge with current (3)', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replace current', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Merge with current (3)', exact: true }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(3);
 
   await noOverflow(page);
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();

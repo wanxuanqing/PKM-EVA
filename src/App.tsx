@@ -83,11 +83,16 @@ export default function App({ data }: { data: Catalog }) {
   const [filter, setFilter] = useState('All');
   const {
     saved,
+    backupMeta,
+    undoLabel,
     addEntry: saveEntryToLibrary,
     addBatch: addToLibrary,
+    restoreFromBackup,
+    markBackedUp,
     updateEntry: updateSavedEntry,
     removeEntry: removeSaved,
     removeBulk: removeSavedBulk,
+    undoLastChange,
   } = useSavedLibrary(setToast);
 
   const selected = byId.get(selectedId) ?? data.species[0];
@@ -549,6 +554,8 @@ export default function App({ data }: { data: Catalog }) {
                   data={data}
                   settings={settings}
                   saved={saved}
+                  backupMeta={backupMeta}
+                  undoLabel={undoLabel}
                   byId={byId}
                   evaluated={libraryEvaluated}
                   comparisons={libraryComparisons}
@@ -559,6 +566,9 @@ export default function App({ data }: { data: Catalog }) {
                   onBulkRemove={removeSavedBulk}
                   onUpdateEntry={updateSavedEntry}
                   onAddToLibrary={addToLibrary}
+                  onRestoreBackup={restoreFromBackup}
+                  onMarkBackedUp={markBackedUp}
+                  onUndo={undoLastChange}
                   onNotify={setToast}
                 />
               )}

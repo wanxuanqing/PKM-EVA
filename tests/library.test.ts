@@ -201,13 +201,34 @@ describe('unified library cross-copy comparison, deduplication, and export', () 
     expect(query).toContain('!shiny&!shadow&!4*&!costume&!favorite');
   });
 
-  it('round-trips JSON backup and exports CSV rows cleanly', () => {
-    const entries = [makeEntry('e1', 'duskull', [1, 12, 13], { cp: 412, cpStatus: 'verified' })];
+  it('round-trips JSON backup with metadata and exports CSV rows cleanly', () => {
+    const entries = [
+      makeEntry('e1', 'duskull', [1, 12, 13], {
+        cp: 412,
+        hp: 60,
+        cpStatus: 'verified',
+        triage: 'keep',
+        note: 'GL rank #1 candidate',
+      }),
+    ];
     const json = exportLibraryJson(entries);
+    const rawEnvelope = JSON.parse(json) as {
+      schema: number;
+      app: string;
+      count: number;
+      exportedAt: string;
+    };
+    expect(rawEnvelope.schema).toBe(1);
+    expect(rawEnvelope.app).toBe('pkm-eva');
+    expect(rawEnvelope.count).toBe(1);
+    expect(typeof rawEnvelope.exportedAt).toBe('string');
+
     const parsed = parseLibraryImportJson(json);
     expect(parsed).toHaveLength(1);
     expect(parsed[0].speciesId).toBe('duskull');
     expect(parsed[0].ivs).toEqual([1, 12, 13]);
+    expect(parsed[0].triage).toBe('keep');
+    expect(parsed[0].note).toBe('GL rank #1 candidate');
 
     const evaluated = evalAll(entries);
     const comparisons = compareLibraryCopies(entries, evaluated);
