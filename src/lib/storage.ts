@@ -116,6 +116,19 @@ export function cacheTopIdeals(key: string, value: unknown): Promise<void> {
 }
 
 let libraryWriteChain: Promise<boolean> = Promise.resolve(true);
+let persistRequested = false;
+
+export function requestPersistentStorage(): void {
+  if (persistRequested) return;
+  persistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+      void navigator.storage.persist().catch(() => false);
+    }
+  } catch {
+    /* Storage persistence API unavailable */
+  }
+}
 
 export async function loadSavedLibrary<T>(): Promise<T[] | null> {
   const stored = await readStore<unknown>('library', 'saved');
@@ -123,6 +136,7 @@ export async function loadSavedLibrary<T>(): Promise<T[] | null> {
 }
 
 export function saveSavedLibrary<T>(entries: T[]): Promise<boolean> {
+  requestPersistentStorage();
   const run = async (): Promise<boolean> => {
     const database = await db();
     if (database) {

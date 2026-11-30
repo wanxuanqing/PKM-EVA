@@ -12,6 +12,7 @@ import {
   type TriageStatus,
 } from '../lib/library';
 import type { IVSuggestion } from '../lib/appraisalVerify';
+import type { LibraryBackupMeta } from '../hooks/useSavedLibrary';
 import { copyGender } from '../lib/assessment';
 import { AppraisalScanner } from './AppraisalScanner';
 import { Icon } from './Icon';
@@ -20,6 +21,17 @@ import { LibraryCard } from './library/LibraryCard';
 export type Saved = LibraryEntry;
 
 type FilterTab = 'All' | 'Keep' | 'NeedsFix' | 'Trade' | 'Review' | 'Transfer' | 'Outranked';
+
+function formatBackupDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
 function matchesFilterTab(
   entry: LibraryEntry,
@@ -69,6 +81,8 @@ export function SavedPanel({
   data,
   settings,
   saved,
+  backupMeta,
+  undoLabel,
   byId,
   evaluated,
   comparisons,
@@ -79,11 +93,16 @@ export function SavedPanel({
   onBulkRemove,
   onUpdateEntry,
   onAddToLibrary,
+  onRestoreBackup,
+  onMarkBackedUp,
+  onUndo,
   onNotify,
 }: {
   data: Catalog;
   settings: Settings;
   saved: LibraryEntry[];
+  backupMeta: LibraryBackupMeta;
+  undoLabel: string | null;
   byId: Map<string, Species>;
   evaluated: Map<string, EvaluatedLibraryEntry>;
   comparisons: Map<string, LibraryComparison>;
@@ -97,6 +116,12 @@ export function SavedPanel({
     entries: LibraryEntry[],
     options?: { silent?: boolean },
   ) => { added: number; skippedDuplicates: number };
+  onRestoreBackup: (
+    entries: LibraryEntry[],
+    mode?: 'merge' | 'replace',
+  ) => { added: number; skippedDuplicates: number; total: number };
+  onMarkBackedUp: () => void;
+  onUndo: () => void;
   onNotify: (message: string) => void;
 }) {
   const importRef = useRef<HTMLInputElement | null>(null);
@@ -104,6 +129,10 @@ export function SavedPanel({
   const [roleFilter, setRoleFilter] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [pendingRestore, setPendingRestore] = useState<{
+    fileName: string;
+    entries: LibraryEntry[];
+  } | null>(null);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FilterTab, number> = {
@@ -239,21 +268,65 @@ export function SavedPanel({
     }
   }
 
+  function handleDownloadBackup() {
+    downloadText(
+      `pkm-eva-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      exportLibraryJson(saved),
+      'application/json',
+    );
+    onMarkBackedUp();
+    onNotify(`Saved local backup (${saved.length} Pokémon).`);
+  }
+
+  function applyPendingRestore(mode: 'merge' | 'replace') {
+    if (!pendingRestore) return;
+    const { entries } = pendingRestore;
+    setPendingRestore(null);
+    const { added, skippedDuplicates } = onRestoreBackup(entries, mode);
+    if (mode === 'replace') {
+      onNotify(`Replaced library with ${added} Pokémon from backup.`);
+    } else if (added === 0) {
+      onNotify(`All ${entries.length} Pokémon from this backup are already in your library.`);
+    } else {
+      onNotify(
+        `Loaded ${added} Pokémon from backup${skippedDuplicates ? ` (${skippedDuplicates} already in library)` : ''}.`,
+      );
+    }
+  }
+
   async function handleImportJson(file: File) {
     try {
       const text = await file.text();
       const imported = parseLibraryImportJson(text);
-      const { added, skippedDuplicates } = onAddToLibrary(imported);
-      onNotify(
-        `Imported ${added} Pokémon into your library${skippedDuplicates ? ` (${skippedDuplicates} duplicate skipped)` : ''}.`,
-      );
+      if (saved.length === 0) {
+        const { added } = onRestoreBackup(imported, 'merge');
+        onNotify(`Restored ${added} Pokémon from backup.`);
+      } else {
+        setPendingRestore({ fileName: file.name || 'backup.json', entries: imported });
+      }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not import library JSON.');
+      onNotify(err instanceof Error ? err.message : 'Could not load backup file.');
     }
   }
 
+  const needsBackup =
+    saved.length > 0 && (!backupMeta.lastBackupAt || backupMeta.unsavedChanges > 0);
+
   return (
     <section className="saved-panel page-panel">
+      <input
+        ref={importRef}
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        aria-label="Load library backup JSON"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleImportJson(file);
+          e.target.value = '';
+        }}
+      />
+
       <span className="eyebrow">YOUR POKÉMON LIBRARY</span>
       <h1>Worth a second look.</h1>
       <p className="intro">
@@ -270,20 +343,106 @@ export function SavedPanel({
         />
       </div>
 
+      {undoLabel && (
+        <div className="library-undo-banner" role="status">
+          <span>{undoLabel}</span>
+          <button type="button" className="library-btn" onClick={onUndo}>
+            Undo
+          </button>
+        </div>
+      )}
+
       {!saved.length ? (
         <div className="empty-state">
           <Icon name="save" size={32} />
           <h2>A home for your keepers.</h2>
           <p>
-            Import a screen recording above or save an assessment to build your keep/transfer
-            library.
+            Import a screen recording above, reload a local backup file, or save an assessment to
+            build your keep/transfer library.
           </p>
-          <button onClick={onAssess}>
-            Assess a Pokémon <Icon name="arrow" size={16} />
-          </button>
+          <div className="empty-state-actions">
+            <button type="button" onClick={onAssess}>
+              Assess a Pokémon <Icon name="arrow" size={16} />
+            </button>
+            <button
+              type="button"
+              className="library-btn"
+              onClick={() => importRef.current?.click()}
+            >
+              Load backup (.json)
+            </button>
+          </div>
         </div>
       ) : (
         <>
+          <div
+            className={`library-backup-bar ${needsBackup ? 'needs-backup' : ''}`}
+            role="region"
+            aria-label="Local library backup"
+          >
+            <div className="library-backup-copy">
+              <strong>Local backup</strong>
+              <span>
+                {!backupMeta.lastBackupAt
+                  ? `${saved.length} Pokémon stored only in this browser. Save a backup file to reload anytime.`
+                  : backupMeta.unsavedChanges > 0
+                    ? `${backupMeta.unsavedChanges} change${backupMeta.unsavedChanges === 1 ? '' : 's'} since last backup (${formatBackupDate(backupMeta.lastBackupAt)}).`
+                    : `Saved ${formatBackupDate(backupMeta.lastBackupAt)} (${saved.length} Pokémon).`}
+              </span>
+            </div>
+            <div className="library-backup-actions">
+              <button
+                type="button"
+                className={`library-btn ${needsBackup ? 'primary' : ''}`}
+                onClick={handleDownloadBackup}
+              >
+                Back up (.json)
+              </button>
+              <button
+                type="button"
+                className="library-btn"
+                onClick={() => importRef.current?.click()}
+              >
+                Load backup
+              </button>
+            </div>
+            {pendingRestore && (
+              <div
+                className="library-restore-prompt"
+                role="region"
+                aria-label="Choose backup load mode"
+              >
+                <span>
+                  Loaded <strong>{pendingRestore.fileName}</strong> ({pendingRestore.entries.length}{' '}
+                  Pokémon):
+                </span>
+                <div className="library-backup-actions">
+                  <button
+                    type="button"
+                    className="library-btn primary"
+                    onClick={() => applyPendingRestore('merge')}
+                  >
+                    Merge with current ({saved.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="library-btn danger"
+                    onClick={() => applyPendingRestore('replace')}
+                  >
+                    Replace current
+                  </button>
+                  <button
+                    type="button"
+                    className="library-btn"
+                    onClick={() => setPendingRestore(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="library-toolbar">
             <div className="library-filter-pills" role="group" aria-label="Filter library">
               {(
@@ -377,38 +536,6 @@ export function SavedPanel({
                   }
                 >
                   Export CSV
-                </button>
-                <button
-                  type="button"
-                  className="library-btn"
-                  onClick={() =>
-                    downloadText(
-                      `pkm-eva-library-${new Date().toISOString().slice(0, 10)}.json`,
-                      exportLibraryJson(saved),
-                      'application/json',
-                    )
-                  }
-                >
-                  Export JSON
-                </button>
-                <input
-                  ref={importRef}
-                  type="file"
-                  accept="application/json,.json"
-                  className="sr-only"
-                  aria-label="Import library JSON"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleImportJson(file);
-                    e.target.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  className="library-btn"
-                  onClick={() => importRef.current?.click()}
-                >
-                  Import JSON
                 </button>
               </div>
             </div>
