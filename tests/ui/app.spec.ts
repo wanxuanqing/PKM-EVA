@@ -966,7 +966,18 @@ test('appraisal scanner previews frames, verifies CP, offers 1-tap IV fixes, and
   );
   const exactHp = Math.max(10, Math.floor(hpBase * cpm40));
 
+  let scanAttempts = 0;
   await page.route('**/api/scan-appraisal', async (route) => {
+    scanAttempts++;
+    if (scanAttempts === 1) {
+      await route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '2' },
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Too many scan requests from this IP. Wait 2s.' }),
+      });
+      return;
+    }
     const req = route.request().postDataJSON() as { frames: { id: string }[] };
     await route.fulfill({
       status: 200,
@@ -1086,7 +1097,18 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   const duskWeak = calcCpHp(duskull, [14, 1, 2], 22);
   const { cp: exactCp, hp: exactHp } = calcCpHp(mewtwo, [15, 14, 13], 40);
 
+  let scanAttempts = 0;
   await page.route('**/api/scan-appraisal', async (route) => {
+    scanAttempts++;
+    if (scanAttempts === 1) {
+      await route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '2' },
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Too many scan requests from this IP. Wait 2s.' }),
+      });
+      return;
+    }
     const req = route.request().postDataJSON() as { frames: { id: string }[] };
     const readings = [
       {

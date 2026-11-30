@@ -85,23 +85,37 @@ function evalAll(entries: LibraryEntry[]) {
 }
 
 describe('video appraisal-card detection and dwell-end filtering', () => {
-  it('distinguishes white appraisal card + orange/pink stat bars from dark storage screens', () => {
+  it('distinguishes white bottom-left appraisal card + orange/pink stat bars from dark and white storage screens', () => {
     const w = 20;
     const h = 100;
     const appraisal = new Uint8ClampedArray(w * h * 4);
     const darkGrid = new Uint8ClampedArray(w * h * 4);
+    const whiteGrid = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
-        // Dark storage screen
+        // Dark storage / map screen
         darkGrid[i] = 35;
         darkGrid[i + 1] = 55;
         darkGrid[i + 2] = 65;
         darkGrid[i + 3] = 255;
 
-        // Appraisal card in lower band (white card + orange bar stripe at y=74..76)
-        if (y >= 64 && y <= 92) {
-          if (y >= 74 && y <= 76 && x >= 3 && x <= 14) {
+        // Bright white Pokémon storage grid (even with an orange sprite in bottom-left)
+        if (y >= 74 && y <= 76 && x >= 2 && x <= 8) {
+          whiteGrid[i] = 238;
+          whiteGrid[i + 1] = 148;
+          whiteGrid[i + 2] = 48;
+        } else {
+          whiteGrid[i] = 248;
+          whiteGrid[i + 1] = 248;
+          whiteGrid[i + 2] = 248;
+        }
+        whiteGrid[i + 3] = 255;
+
+        // Appraisal screen: colored top sky, white bottom-left IV card with orange bar,
+        // and non-white Team Leader portrait on the bottom-right.
+        if (y >= 68 && y <= 88 && x >= 1 && x <= 10) {
+          if (y >= 74 && y <= 76 && x >= 2 && x <= 8) {
             appraisal[i] = 238;
             appraisal[i + 1] = 148;
             appraisal[i + 2] = 48;
@@ -120,6 +134,7 @@ describe('video appraisal-card detection and dwell-end filtering', () => {
     }
     expect(hasAppraisalOverlayFromRgba(appraisal, w, h)).toBe(true);
     expect(hasAppraisalOverlayFromRgba(darkGrid, w, h)).toBe(false);
+    expect(hasAppraisalOverlayFromRgba(whiteGrid, w, h)).toBe(false);
   });
 
   it('skips non-appraisal dwell runs when appraisalOnly is enabled', () => {
