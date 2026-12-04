@@ -44,7 +44,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
-    "oxlint": "^1.95.0",
+    "oxlint": "^1.96.0",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
