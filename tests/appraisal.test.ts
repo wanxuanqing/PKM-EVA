@@ -28,6 +28,11 @@ import {
   withTimeout,
 } from '../server';
 import { createWorkerHandler } from '../worker';
+import {
+  createWakeLockController,
+  type WakeLockSentinelLike,
+  type WakeLockState,
+} from '../src/hooks/useScreenWakeLock';
 
 const data = JSON.parse(readFileSync(`public${pointer.file}`, 'utf8')) as Catalog;
 const byId = new Map(data.species.map((p) => [p.id, p]));
@@ -772,5 +777,99 @@ describe('server /api/scan-appraisal endpoint', () => {
     const spa = await worker.fetch(new Request('https://example.com/'), { ASSETS: fakeAssets });
     expect(spa.status).toBe(200);
     expect(await spa.text()).toBe('<html>spa</html>');
+  });
+
+  it('Screen Wake Lock controller acquires, re-acquires on visibility return, prevents pending leaks, and degrades cleanly', async () => {
+    const states: WakeLockState[] = [];
+    const sentinels: Array<{
+      released: boolean;
+      releaseCount: number;
+      triggerOsRelease: () => void;
+      sentinel: WakeLockSentinelLike;
+    }> = [];
+
+    const makeSentinel = () => {
+      let osReleaseListener: (() => void) | null = null;
+      const record = {
+        released: false,
+        releaseCount: 0,
+        triggerOsRelease: () => {
+          record.released = true;
+          osReleaseListener?.();
+        },
+        sentinel: {
+          get released() {
+            return record.released;
+          },
+          release: async () => {
+            record.released = true;
+            record.releaseCount++;
+          },
+          addEventListener: (_type: 'release', listener: () => void) => {
+            osReleaseListener = listener;
+          },
+          removeEventListener: () => {
+            osReleaseListener = null;
+          },
+        } as WakeLockSentinelLike,
+      };
+      sentinels.push(record);
+      return record.sentinel;
+    };
+
+    let requestCount = 0;
+    const controller = createWakeLockController({
+      wakeLock: {
+        request: async () => {
+          requestCount++;
+          return makeSentinel();
+        },
+      },
+      onStateChange: (s) => states.push(s),
+    });
+
+    await controller.start();
+    expect(requestCount).toBe(1);
+    expect(controller.getState()).toBe('active');
+
+    // Simulate OS releasing wake lock when user switches apps, then returning to tab
+    sentinels[0].triggerOsRelease();
+    await controller.handleVisibilityChange(true);
+    expect(requestCount).toBe(2);
+    expect(controller.getState()).toBe('active');
+
+    await controller.stop();
+    expect(sentinels[1].releaseCount).toBe(1);
+    expect(controller.getState()).toBe('idle');
+    expect(states).toEqual(['active', 'idle']);
+
+    // Stopping while request() is still in flight releases immediately when it resolves (no leak)
+    let resolvePending!: (s: WakeLockSentinelLike) => void;
+    const pendingController = createWakeLockController({
+      wakeLock: {
+        request: () =>
+          new Promise<WakeLockSentinelLike>((resolve) => {
+            resolvePending = resolve;
+          }),
+      },
+    });
+    const startPromise = pendingController.start();
+    await pendingController.stop();
+    const lateSentinel = makeSentinel();
+    resolvePending(lateSentinel);
+    await startPromise;
+    expect(sentinels[sentinels.length - 1].releaseCount).toBe(1);
+    expect(pendingController.getState()).toBe('idle');
+
+    // Unsupported browser & blocked (Battery Saver / NotAllowedError) degrade cleanly
+    const unsupported = createWakeLockController({ wakeLock: null });
+    await unsupported.start();
+    expect(unsupported.getState()).toBe('unsupported');
+
+    const blocked = createWakeLockController({
+      wakeLock: { request: async () => Promise.reject(new Error('NotAllowedError')) },
+    });
+    await blocked.start();
+    expect(blocked.getState()).toBe('blocked');
   });
 });

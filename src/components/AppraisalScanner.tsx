@@ -18,6 +18,7 @@ import {
 } from '../lib/frameExtract';
 import type { LibraryEntry } from '../lib/library';
 import { useImagePaste } from '../hooks/useImagePaste';
+import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { Icon } from './Icon';
 import { ScannerPreview } from './scanner/ScannerPreview';
 import { ScanReviewCard } from './scanner/ScanReviewCard';
@@ -145,6 +146,7 @@ export function AppraisalScanner({
   const [statusNote, setStatusNote] = useState('');
   const [scannedItems, setScannedItems] = useState<ScannedItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const wakeLockState = useScreenWakeLock(extracting || scanning);
 
   const applyItemToAssess = useCallback(
     (item: ScannedItem) => {
@@ -684,6 +686,14 @@ export function AppraisalScanner({
               onScan={() => void scanSelectedFrames()}
               onStopScan={() => scanAbortRef.current?.abort()}
             />
+          )}
+
+          {(extracting || scanning) && wakeLockState !== 'idle' && (
+            <p className="small-note" role="status">
+              {wakeLockState === 'active'
+                ? 'Keeping screen awake while processing…'
+                : 'Keep this tab open and your screen on while processing.'}
+            </p>
           )}
 
           {statusNote && (
