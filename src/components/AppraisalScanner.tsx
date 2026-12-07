@@ -385,7 +385,7 @@ export function AppraisalScanner({
                 typeof res.body === 'object' &&
                 typeof (res.body as { error?: unknown }).error === 'string'
                   ? (res.body as { error: string }).error
-                  : `Scanner endpoint returned HTTP ${res.status}. Make sure the Express server is running with GEMINI_API_KEY configured.`;
+                  : `Scanner endpoint returned HTTP ${res.status}. Make sure the backend API (Cloudflare Worker or Express server) is deployed with GEMINI_API_KEY configured.`;
               const isMissingKey =
                 res.status === 503 && message.toLowerCase().includes('gemini_api_key');
               const isDailyCap = res.status === 429 && message.toLowerCase().includes('daily');

@@ -2,8 +2,18 @@ const DEFAULT_RATE_LIMIT_PER_MIN = 30;
 const DEFAULT_DAILY_MAX_FRAMES = 600;
 const DEFAULT_MAX_CONCURRENT = 2;
 
-export function parsePositiveIntEnv(name: string, fallback: number): number {
-  const raw = process.env[name]?.trim();
+export type EnvRecord = Record<string, string | undefined>;
+
+export function defaultProcessEnv(): EnvRecord {
+  return typeof process !== 'undefined' && process.env ? process.env : {};
+}
+
+export function parsePositiveIntEnv(
+  name: string,
+  fallback: number,
+  env: EnvRecord = defaultProcessEnv(),
+): number {
+  const raw = env[name]?.trim();
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -28,15 +38,16 @@ export class ScanGuard {
   dailyFramesUsed: number;
   ipHits: Map<string, number[]>;
 
-  constructor(options?: ScanGuardOptions) {
+  constructor(options?: ScanGuardOptions, env: EnvRecord = defaultProcessEnv()) {
     this.maxPerMinute =
       options?.maxPerMinute ??
-      parsePositiveIntEnv('SCAN_RATE_LIMIT_PER_MIN', DEFAULT_RATE_LIMIT_PER_MIN);
+      parsePositiveIntEnv('SCAN_RATE_LIMIT_PER_MIN', DEFAULT_RATE_LIMIT_PER_MIN, env);
     this.dailyMaxFrames =
       options?.dailyMaxFrames ??
-      parsePositiveIntEnv('SCAN_DAILY_MAX_FRAMES', DEFAULT_DAILY_MAX_FRAMES);
+      parsePositiveIntEnv('SCAN_DAILY_MAX_FRAMES', DEFAULT_DAILY_MAX_FRAMES, env);
     this.maxConcurrent =
-      options?.maxConcurrent ?? parsePositiveIntEnv('SCAN_MAX_CONCURRENT', DEFAULT_MAX_CONCURRENT);
+      options?.maxConcurrent ??
+      parsePositiveIntEnv('SCAN_MAX_CONCURRENT', DEFAULT_MAX_CONCURRENT, env);
     this.inFlight = 0;
     this.dayKey = new Date().toISOString().slice(0, 10);
     this.dailyFramesUsed = 0;

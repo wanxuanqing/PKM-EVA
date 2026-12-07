@@ -1,15 +1,24 @@
 {
   "name": "pkm-eva",
+  "main": "./worker.ts",
   "workers_dev": true,
   "compatibility_date": "2026-09-26",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": {
+    "enabled": true,
     "logs": {
       "enabled": true,
       "invocation_logs": true,
       "persist": true
+    },
+    "traces": {
+      "enabled": true
     }
   },
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }

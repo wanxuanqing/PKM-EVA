@@ -27,6 +27,7 @@ import {
   validateScanFrames,
   withTimeout,
 } from '../server';
+import { createWorkerHandler } from '../worker';
 
 const data = JSON.parse(readFileSync(`public${pointer.file}`, 'utf8')) as Catalog;
 const byId = new Map(data.species.map((p) => [p.id, p]));
@@ -646,5 +647,130 @@ describe('server /api/scan-appraisal endpoint', () => {
     expect(staticBr.headers['content-encoding']).toBe('br');
     expect(staticBr.raw.length).toBeLessThan(origCatalog.length / 5);
     expect(brotliDecompressSync(staticBr.raw).equals(origCatalog)).toBe(true);
+  });
+
+  it('Cloudflare Worker handles /api/health, /api/scan-appraisal, validation/limits, and delegates static assets', async () => {
+    let seenKey: string | undefined;
+    const guard = new ScanGuard({ maxPerMinute: 1, dailyMaxFrames: 50, maxConcurrent: 2 });
+    const worker = createWorkerHandler({
+      guard,
+      scanner: async (frames, env) => {
+        seenKey = env.GEMINI_API_KEY;
+        return frames.map((f) => ({
+          id: f.id,
+          readable: true,
+          reason: null,
+          speciesName: 'Duskull',
+          formHints: [],
+          attackIv: 1,
+          defenseIv: 12,
+          hpIv: 13,
+          cp: 412,
+          hp: 60,
+          gender: 'male',
+          isShadow: false,
+          isShiny: false,
+          isCostume: false,
+          isTraded: false,
+          isMaxBattle: false,
+          confidence: 'high',
+          uncertainFields: [],
+        }));
+      },
+    });
+    const fakeAssets = {
+      fetch: async () => new Response('<html>spa</html>', { status: 200 }),
+    };
+
+    // Health check reflects GEMINI_API_KEY configuration
+    const healthUnconfigured = await worker.fetch(new Request('https://example.com/api/health'), {
+      ASSETS: fakeAssets,
+    });
+    expect(healthUnconfigured.status).toBe(200);
+    expect(healthUnconfigured.headers.get('cache-control')).toBe('no-store');
+    expect(await healthUnconfigured.json()).toEqual({
+      ok: true,
+      mode: 'cloudflare-worker',
+      scannerConfigured: false,
+    });
+
+    const healthConfigured = await worker.fetch(new Request('https://example.com/api/health'), {
+      ASSETS: fakeAssets,
+      GEMINI_API_KEY: 'test-key-123',
+    });
+    expect(await healthConfigured.json()).toMatchObject({ scannerConfigured: true });
+
+    // POST /api/scan-appraisal passes Worker env and returns readings
+    const scanOk = await worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'cf-connecting-ip': '203.0.113.9',
+        },
+        body: JSON.stringify({
+          frames: [{ id: 'w1', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' }],
+        }),
+      }),
+      { ASSETS: fakeAssets, GEMINI_API_KEY: 'test-key-123' },
+    );
+    expect(scanOk.status).toBe(200);
+    expect(seenKey).toBe('test-key-123');
+    expect(scanOk.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await scanOk.json()).toMatchObject({
+      results: [{ id: 'w1', speciesName: 'Duskull', attackIv: 1, defenseIv: 12, hpIv: 13 }],
+    });
+
+    // Second request from same IP hits rate limit with Retry-After header
+    const scanLimited = await worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'cf-connecting-ip': '203.0.113.9',
+        },
+        body: JSON.stringify({
+          frames: [{ id: 'w2', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' }],
+        }),
+      }),
+      { ASSETS: fakeAssets, GEMINI_API_KEY: 'test-key-123' },
+    );
+    expect(scanLimited.status).toBe(429);
+    expect(Number(scanLimited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+
+    // Wrong method, malformed JSON, oversized Content-Length, and unknown /api route
+    const wrongMethod = await worker.fetch(new Request('https://example.com/api/scan-appraisal'), {
+      ASSETS: fakeAssets,
+    });
+    expect(wrongMethod.status).toBe(405);
+
+    const badJson = await worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        body: '{invalid',
+      }),
+      { ASSETS: fakeAssets },
+    );
+    expect(badJson.status).toBe(400);
+
+    const tooLarge = await worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        headers: { 'Content-Length': String(17 * 1024 * 1024) },
+        body: '{}',
+      }),
+      { ASSETS: fakeAssets },
+    );
+    expect(tooLarge.status).toBe(413);
+
+    const unknownApi = await worker.fetch(new Request('https://example.com/api/does-not-exist'), {
+      ASSETS: fakeAssets,
+    });
+    expect(unknownApi.status).toBe(404);
+
+    // Non-API routes pass through to Cloudflare Static Assets binding
+    const spa = await worker.fetch(new Request('https://example.com/'), { ASSETS: fakeAssets });
+    expect(spa.status).toBe(200);
+    expect(await spa.text()).toBe('<html>spa</html>');
   });
 });

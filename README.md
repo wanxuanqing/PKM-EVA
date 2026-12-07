@@ -115,17 +115,17 @@ Independent validation uses the **unmodified PvPIVs.com calculator and its own b
 
 Use Workers Static Assets for a new Cloudflare deployment. Connect the GitHub repository and configure:
 
-| Setting                       | Value                                                            |
-| ----------------------------- | ---------------------------------------------------------------- |
-| Worker name                   | `pkm-eva`                                                        |
-| Root directory                | This project’s root; `PKM-EVA` if publishing a parent repository |
-| Build command                 | `npm run build`                                                  |
-| Deploy command                | `npx wrangler deploy`                                            |
-| Asset directory               | `dist`, configured in `wrangler.json`                            |
-| Node version                  | 24, set using `NODE_VERSION` or `.node-version`                  |
-| Runtime environment variables | None                                                             |
+| Setting                    | Value                                                            |
+| -------------------------- | ---------------------------------------------------------------- |
+| Worker name                | `pkm-eva`                                                        |
+| Root directory             | This project’s root; `PKM-EVA` if publishing a parent repository |
+| Build command              | `npm run build`                                                  |
+| Deploy command             | `npx wrangler deploy`                                            |
+| Asset directory            | `dist`, configured in `wrangler.json`                            |
+| Node version               | 24, set using `NODE_VERSION` or `.node-version`                  |
+| Runtime secrets (optional) | `GEMINI_API_KEY` (only needed to enable the Appraisal Scanner)   |
 
-Commit and push `wrangler.json` with the app. It defines the Worker name, static asset directory and required compatibility date. The date pins Cloudflare runtime behavior; it is independent of the Pokémon data snapshot date. Keep Cloudflare's automatically created deployment token option; the app itself needs no API keys. Preview builds can remain disabled for the initial setup, and Cloudflare Access should be off if the site is intended for public access.
+Commit and push `wrangler.json` and `worker.ts` with the app. `wrangler.json` defines the Worker name, static asset directory (`./dist`), and API routing (`run_worker_first: ["/api/*"]`) so static pages stay served from Cloudflare's edge while `/api/scan-appraisal` and `/api/health` execute in `worker.ts`. To enable scanning on Cloudflare, add `GEMINI_API_KEY` as a Worker secret in **Cloudflare Dashboard → Workers & Pages → `pkm-eva` → Settings → Variables and Secrets** (or run `npx wrangler secret put GEMINI_API_KEY`). Without `GEMINI_API_KEY`, manual IV entry and all offline features continue working normally. Keep Cloudflare's automatically created deployment token option. Preview builds can remain disabled for the initial setup, and Cloudflare Access should be off if the site is intended for public access.
 
 If deploying a commit without `wrangler.json`, use the explicit deploy command `npx wrangler deploy --name pkm-eva --assets ./dist --compatibility-date 2026-09-26`.
 
