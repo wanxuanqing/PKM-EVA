@@ -21,6 +21,7 @@ import {
   createServerApp,
   handleScanAppraisal,
   PRODUCTION_CSP,
+  resolveGeminiModels,
   runWithModelFallback,
   ScanGuard,
   selectCompressionEncoding,
@@ -28,6 +29,7 @@ import {
   withTimeout,
 } from '../server';
 import { createWorkerHandler } from '../worker';
+import { isNonRetryableQuotaError } from '../src/components/scanner/scannerHelpers';
 import {
   createWakeLockController,
   type WakeLockSentinelLike,
@@ -871,5 +873,331 @@ describe('server /api/scan-appraisal endpoint', () => {
     });
     await blocked.start();
     expect(blocked.getState()).toBe('blocked');
+  });
+
+  it('prevents concurrency slot leaks via TTL expiration and client AbortSignal cleanup', async () => {
+    const t0 = Date.UTC(2026, 11, 7, 6, 0, 0);
+    const guard = new ScanGuard({
+      maxPerMinute: 10,
+      dailyMaxFrames: 50,
+      maxConcurrent: 1,
+      leaseTtlMs: 5_000,
+    });
+
+    // Simulate Cloudflare Worker canceling a request without running finally { lease.release() }
+    const leaked = guard.acquire('1.2.3.4', 2, t0);
+    expect(leaked.ok).toBe(true);
+    expect(guard.inFlight).toBe(1);
+    expect(guard.acquire('1.2.3.4', 2, t0 + 4_999)).toMatchObject({ ok: false, status: 503 });
+
+    // Once leaseTtlMs elapses, the leaked slot is pruned automatically on the next acquire()
+    const recovered = guard.acquire('1.2.3.4', 2, t0 + 5_000);
+    expect(recovered.ok).toBe(true);
+    expect(guard.inFlight).toBe(1);
+    if (recovered.ok) recovered.release();
+    expect(guard.inFlight).toBe(0);
+
+    // Default concurrency headroom is 4 and daily server cap stays 600 when env vars are unset
+    const defaultGuard = new ScanGuard(undefined, {});
+    expect(defaultGuard.maxConcurrent).toBe(4);
+    expect(defaultGuard.dailyMaxFrames).toBe(600);
+
+    // Client disconnect via Request.signal immediately releases the Worker concurrency slot & aborts upstream
+    const workerGuard = new ScanGuard({ maxPerMinute: 10, dailyMaxFrames: 50, maxConcurrent: 1 });
+    let upstreamSignal: AbortSignal | undefined;
+    let releaseHungScan!: () => void;
+    let scanIndex = 0;
+    const worker = createWorkerHandler({
+      guard: workerGuard,
+      scanner: async (frames, _env, scanOptions) => {
+        scanIndex++;
+        if (scanIndex === 1) {
+          upstreamSignal = scanOptions?.signal;
+          await new Promise<void>((resolve) => {
+            releaseHungScan = resolve;
+          });
+          throw new Error('canceled');
+        }
+        return frames.map((f) => ({
+          id: f.id,
+          readable: true,
+          reason: null,
+          speciesName: 'Duskull',
+          formHints: [],
+          attackIv: 1,
+          defenseIv: 12,
+          hpIv: 13,
+          cp: 412,
+          hp: 60,
+          gender: 'male',
+          isShadow: false,
+          isShiny: false,
+          isCostume: false,
+          isTraded: false,
+          isMaxBattle: false,
+          confidence: 'high',
+          uncertainFields: [],
+        }));
+      },
+    });
+
+    const disconnectController = new AbortController();
+    const pendingFetch = worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '198.51.100.7' },
+        body: JSON.stringify({
+          frames: [{ id: 'abort-1', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' }],
+        }),
+        signal: disconnectController.signal,
+      }),
+      { GEMINI_API_KEY: 'test-key' },
+    );
+
+    // Wait a microtask tick for the scanner to start and hold the single concurrency slot
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(workerGuard.inFlight).toBe(1);
+
+    disconnectController.abort();
+    expect(workerGuard.inFlight).toBe(0);
+    expect(upstreamSignal?.aborted).toBe(true);
+
+    // A follow-up request immediately succeeds without waiting for the abandoned request
+    const followUp = await worker.fetch(
+      new Request('https://example.com/api/scan-appraisal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '198.51.100.7' },
+        body: JSON.stringify({
+          frames: [
+            { id: 'after-abort', imageBase64: 'AAAAAAAAAAAAAAAAAAAA', mimeType: 'image/jpeg' },
+          ],
+        }),
+      }),
+      { GEMINI_API_KEY: 'test-key' },
+    );
+    expect(followUp.status).toBe(200);
+    releaseHungScan();
+    await pendingFetch;
+
+    // withTimeout also aborts cleanly with status 499 when parentSignal aborts mid-flight
+    const parentController = new AbortController();
+    let childSignal: AbortSignal | undefined;
+    const timeoutPromise = withTimeout(
+      (signal) => {
+        childSignal = signal;
+        return new Promise<never>(() => {});
+      },
+      10_000,
+      'Gemini parent abort test',
+      parentController.signal,
+    );
+    parentController.abort();
+    await expect(timeoutPromise).rejects.toMatchObject({ name: 'AbortError', status: 499 });
+    expect(childSignal?.aborted).toBe(true);
+  });
+
+  it('fails over immediately on primary errors, avoids duplicate 429 retries, respects deadlines, and classifies client quota errors', async () => {
+    // Production default: primary 503 fails over immediately to backup without retrying primary first
+    const immediateCalls: string[] = [];
+    const immediateRes = await runWithModelFallback(
+      ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+      async (model) => {
+        immediateCalls.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          const err = new Error('High demand') as Error & { status?: number };
+          err.status = 503;
+          throw err;
+        }
+        return 'backup-fast';
+      },
+      { delayMs: 0 },
+    );
+    expect(immediateRes).toEqual({ result: 'backup-fast', modelUsed: 'gemini-3.8-flash' });
+    expect(immediateCalls).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+
+    // Final backup model still gets 1 transient retry on 503
+    const finalRetryCalls: string[] = [];
+    let backupAttempts = 0;
+    const finalRetryRes = await runWithModelFallback(
+      ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+      async (model) => {
+        finalRetryCalls.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          const err = new Error('Unavailable') as Error & { status?: number };
+          err.status = 503;
+          throw err;
+        }
+        backupAttempts++;
+        if (backupAttempts === 1) {
+          const err = new Error('Transient 503') as Error & { status?: number };
+          err.status = 503;
+          throw err;
+        }
+        return 'backup-recovered';
+      },
+      { delayMs: 0 },
+    );
+    expect(finalRetryRes).toEqual({ result: 'backup-recovered', modelUsed: 'gemini-3.8-flash' });
+    expect(finalRetryCalls).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.8-flash']);
+
+    // HTTP 429 quota errors never retry the same model (only try backup once, then fail fast)
+    const quotaCalls: string[] = [];
+    await expect(
+      runWithModelFallback(
+        ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+        async (model) => {
+          quotaCalls.push(model);
+          const err = new Error(
+            'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20',
+          ) as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        },
+        { delayMs: 0 },
+      ),
+    ).rejects.toThrow('limit: 20');
+    expect(quotaCalls).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+
+    // Deadline budget prevents starting a doomed fallback when insufficient time remains
+    const budgetCalls: string[] = [];
+    await expect(
+      runWithModelFallback(
+        ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+        async (model) => {
+          budgetCalls.push(model);
+          const err = new Error('Timed out') as Error & { status?: number };
+          err.status = 504;
+          throw err;
+        },
+        { delayMs: 0, deadlineAt: Date.now() + 1_000, minRemainingMsForRetry: 5_000 },
+      ),
+    ).rejects.toThrow('Timed out');
+    expect(budgetCalls).toEqual(['gemini-4-hydrogen']);
+
+    // Client quota classification stops retries on daily/free-tier caps, keeps retrying per-minute limits
+    expect(
+      isNonRetryableQuotaError(
+        429,
+        'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen',
+      ),
+    ).toBe(true);
+    expect(
+      isNonRetryableQuotaError(
+        429,
+        'Daily server scan limit (600 frames/day) reached. Resets at 00:00 UTC.',
+      ),
+    ).toBe(true);
+    expect(
+      isNonRetryableQuotaError(
+        429,
+        'Too many scan requests from this IP (limit 30/min). Wait 12s and try again.',
+      ),
+    ).toBe(false);
+    expect(
+      isNonRetryableQuotaError(
+        429,
+        'Quota exceeded for metric: generate_content_free_tier_requests_per_minute, limit: 5',
+      ),
+    ).toBe(false);
+    expect(isNonRetryableQuotaError(503, 'Quota temporarily unavailable')).toBe(false);
+  });
+
+  it('chains gemini-3.5-flash-lite as 3rd fallback and skips daily-quota-exhausted models during cooldown', async () => {
+    expect(resolveGeminiModels({})).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+    ]);
+    expect(
+      resolveGeminiModels({
+        GEMINI_MODELS: 'gemini-3.8-flash, gemini-3.5-flash-lite, gemini-3.8-flash',
+      }),
+    ).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+
+    const cooldowns = new Map<string, number>();
+    let fakeNow = 1_000_000;
+    const models = resolveGeminiModels({});
+
+    // First batch: primary & backup both hit free-tier daily quota (limit: 20) -> falls back to 3.5 Flash-Lite
+    const batch1Calls: string[] = [];
+    const batch1 = await runWithModelFallback(
+      models,
+      async (model) => {
+        batch1Calls.push(model);
+        if (model !== 'gemini-3.5-flash-lite') {
+          const err = new Error(
+            `Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: ${model}`,
+          ) as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        }
+        return 'ok-lite-1';
+      },
+      { delayMs: 0, cooldowns, cooldownMs: 60_000, now: () => fakeNow },
+    );
+    expect(batch1).toEqual({ result: 'ok-lite-1', modelUsed: 'gemini-3.5-flash-lite' });
+    expect(batch1Calls).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+
+    // Second batch within cooldown skips exhausted primary/backup and goes straight to 3.5 Flash-Lite
+    fakeNow += 10_000;
+    const batch2Calls: string[] = [];
+    const batch2 = await runWithModelFallback(
+      models,
+      async (model) => {
+        batch2Calls.push(model);
+        return 'ok-lite-2';
+      },
+      { delayMs: 0, cooldowns, cooldownMs: 60_000, now: () => fakeNow },
+    );
+    expect(batch2).toEqual({ result: 'ok-lite-2', modelUsed: 'gemini-3.5-flash-lite' });
+    expect(batch2Calls).toEqual(['gemini-3.5-flash-lite']);
+
+    // Once cooldown expires, primary model is tried first again
+    fakeNow += 60_000;
+    const batch3Calls: string[] = [];
+    const batch3 = await runWithModelFallback(
+      models,
+      async (model) => {
+        batch3Calls.push(model);
+        return 'ok-primary-recovered';
+      },
+      { delayMs: 0, cooldowns, cooldownMs: 60_000, now: () => fakeNow },
+    );
+    expect(batch3).toEqual({ result: 'ok-primary-recovered', modelUsed: 'gemini-4-hydrogen' });
+    expect(batch3Calls).toEqual(['gemini-4-hydrogen']);
+
+    // Short per-minute 429 fails over for this call without putting the primary model on long cooldown
+    const rpmCalls: string[] = [];
+    await runWithModelFallback(
+      models,
+      async (model) => {
+        rpmCalls.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          const err = new Error(
+            'Quota exceeded for metric: generate_content_free_tier_requests_per_minute, limit: 5',
+          ) as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        }
+        return 'ok-backup-rpm';
+      },
+      { delayMs: 0, cooldowns, cooldownMs: 60_000, now: () => fakeNow },
+    );
+    expect(rpmCalls).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+    expect(cooldowns.has('gemini-4-hydrogen')).toBe(false);
+
+    // If all models are on cooldown, the chain is still attempted so midnight resets work immediately
+    for (const m of models) cooldowns.set(m, fakeNow + 60_000);
+    const allCooledCalls: string[] = [];
+    const afterMidnight = await runWithModelFallback(
+      models,
+      async (model) => {
+        allCooledCalls.push(model);
+        return 'ok-after-reset';
+      },
+      { delayMs: 0, cooldowns, cooldownMs: 60_000, now: () => fakeNow },
+    );
+    expect(afterMidnight).toEqual({ result: 'ok-after-reset', modelUsed: 'gemini-4-hydrogen' });
+    expect(allCooledCalls).toEqual(['gemini-4-hydrogen']);
   });
 });

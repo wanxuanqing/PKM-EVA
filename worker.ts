@@ -6,9 +6,12 @@ const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 export type WorkerEnv = {
   ASSETS?: { fetch: (input: Request | string) => Promise<Response> };
   GEMINI_API_KEY?: string;
+  GEMINI_MODELS?: string;
   GEMINI_MODEL?: string;
   GEMINI_BACKUP_MODEL?: string;
+  GEMINI_LITE_MODEL?: string;
   GEMINI_TIMEOUT_MS?: string;
+  GEMINI_TOTAL_TIMEOUT_MS?: string;
   SCAN_RATE_LIMIT_PER_MIN?: string;
   SCAN_DAILY_MAX_FRAMES?: string;
   SCAN_MAX_CONCURRENT?: string;
@@ -17,9 +20,12 @@ export type WorkerEnv = {
 function toEnvRecord(env: WorkerEnv): EnvRecord {
   return {
     GEMINI_API_KEY: env.GEMINI_API_KEY,
+    GEMINI_MODELS: env.GEMINI_MODELS,
     GEMINI_MODEL: env.GEMINI_MODEL,
     GEMINI_BACKUP_MODEL: env.GEMINI_BACKUP_MODEL,
+    GEMINI_LITE_MODEL: env.GEMINI_LITE_MODEL,
     GEMINI_TIMEOUT_MS: env.GEMINI_TIMEOUT_MS,
+    GEMINI_TOTAL_TIMEOUT_MS: env.GEMINI_TOTAL_TIMEOUT_MS,
     SCAN_RATE_LIMIT_PER_MIN: env.SCAN_RATE_LIMIT_PER_MIN,
     SCAN_DAILY_MAX_FRAMES: env.SCAN_DAILY_MAX_FRAMES,
     SCAN_MAX_CONCURRENT: env.SCAN_MAX_CONCURRENT,
@@ -81,10 +87,15 @@ async function readBoundedText(
 }
 
 export function createWorkerHandler(options?: {
-  scanner?: (frames: Parameters<GeminiScannerFn>[0], env: EnvRecord) => ReturnType<GeminiScannerFn>;
+  scanner?: (
+    frames: Parameters<GeminiScannerFn>[0],
+    env: EnvRecord,
+    scanOptions?: { signal?: AbortSignal },
+  ) => ReturnType<GeminiScannerFn>;
   guard?: ScanGuard;
 }) {
   let sharedGuard: ScanGuard | undefined = options?.guard;
+  const modelCooldowns = new Map<string, number>();
 
   return {
     async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
@@ -128,10 +139,15 @@ export function createWorkerHandler(options?: {
           request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
           'unknown';
         const scanner: GeminiScannerFn = options?.scanner
-          ? (frames) => options.scanner!(frames, envRecord)
-          : (frames) => scanWithGemini(frames, envRecord);
+          ? (frames, scanOptions) => options.scanner!(frames, envRecord, scanOptions)
+          : (frames, scanOptions) =>
+              scanWithGemini(frames, envRecord, { ...scanOptions, modelCooldowns });
 
-        const result = await handleScanAppraisal(body, scanner, { ip, guard });
+        const result = await handleScanAppraisal(body, scanner, {
+          ip,
+          guard,
+          signal: request.signal,
+        });
         const extraHeaders =
           result.retryAfterSec !== undefined
             ? { 'Retry-After': String(result.retryAfterSec) }

@@ -1,6 +1,7 @@
 const DEFAULT_RATE_LIMIT_PER_MIN = 30;
 const DEFAULT_DAILY_MAX_FRAMES = 600;
-const DEFAULT_MAX_CONCURRENT = 2;
+const DEFAULT_MAX_CONCURRENT = 4;
+const DEFAULT_LEASE_TTL_MS = 70_000;
 
 export type EnvRecord = Record<string, string | undefined>;
 
@@ -19,10 +20,18 @@ export function parsePositiveIntEnv(
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+export function createClientAbortError(): Error & { status?: number } {
+  const err = new Error('Scan request was canceled by the client.') as Error & { status?: number };
+  err.name = 'AbortError';
+  err.status = 499;
+  return err;
+}
+
 export type ScanGuardOptions = {
   maxPerMinute?: number;
   dailyMaxFrames?: number;
   maxConcurrent?: number;
+  leaseTtlMs?: number;
 };
 
 export type ScanGuardAcquireResult =
@@ -33,10 +42,12 @@ export class ScanGuard {
   maxPerMinute: number;
   dailyMaxFrames: number;
   maxConcurrent: number;
-  inFlight: number;
+  leaseTtlMs: number;
   dayKey: string;
   dailyFramesUsed: number;
   ipHits: Map<string, number[]>;
+  private inFlightLeases: Map<number, number>;
+  private nextLeaseId: number;
 
   constructor(options?: ScanGuardOptions, env: EnvRecord = defaultProcessEnv()) {
     this.maxPerMinute =
@@ -48,10 +59,25 @@ export class ScanGuard {
     this.maxConcurrent =
       options?.maxConcurrent ??
       parsePositiveIntEnv('SCAN_MAX_CONCURRENT', DEFAULT_MAX_CONCURRENT, env);
-    this.inFlight = 0;
+    this.leaseTtlMs =
+      options?.leaseTtlMs && options.leaseTtlMs > 0 ? options.leaseTtlMs : DEFAULT_LEASE_TTL_MS;
     this.dayKey = new Date().toISOString().slice(0, 10);
     this.dailyFramesUsed = 0;
     this.ipHits = new Map();
+    this.inFlightLeases = new Map();
+    this.nextLeaseId = 0;
+  }
+
+  get inFlight(): number {
+    return this.inFlightLeases.size;
+  }
+
+  private pruneExpiredLeases(now: number): void {
+    for (const [id, expiresAt] of this.inFlightLeases) {
+      if (expiresAt <= now) {
+        this.inFlightLeases.delete(id);
+      }
+    }
   }
 
   acquire(ip: string, frameCount: number, now = Date.now()): ScanGuardAcquireResult {
@@ -61,7 +87,9 @@ export class ScanGuard {
       this.dailyFramesUsed = 0;
     }
 
-    if (this.inFlight >= this.maxConcurrent) {
+    this.pruneExpiredLeases(now);
+
+    if (this.inFlightLeases.size >= this.maxConcurrent) {
       return {
         ok: false,
         status: 503,
@@ -110,7 +138,8 @@ export class ScanGuard {
     hits.push(now);
     this.ipHits.set(clientKey, hits);
     this.dailyFramesUsed += frameCount;
-    this.inFlight++;
+    const leaseId = ++this.nextLeaseId;
+    this.inFlightLeases.set(leaseId, now + this.leaseTtlMs);
 
     let released = false;
     return {
@@ -118,7 +147,7 @@ export class ScanGuard {
       release: (refundDailyFrames = false) => {
         if (released) return;
         released = true;
-        this.inFlight = Math.max(0, this.inFlight - 1);
+        this.inFlightLeases.delete(leaseId);
         if (refundDailyFrames) {
           this.dailyFramesUsed = Math.max(0, this.dailyFramesUsed - frameCount);
         }
@@ -131,12 +160,19 @@ export async function withTimeout<T>(
   task: Promise<T> | ((signal: AbortSignal) => Promise<T>),
   timeoutMs: number,
   label = 'Gemini appraisal request',
+  parentSignal?: AbortSignal,
 ): Promise<T> {
+  if (parentSignal?.aborted) {
+    throw createClientAbortError();
+  }
+  const safeTimeoutMs = Math.max(1, Math.floor(timeoutMs));
   const controller = new AbortController();
   let timedOut = false;
+  let clientAborted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onParentAbort: (() => void) | undefined;
   const timeoutErr = new Error(
-    `${label} timed out after ${Math.round(timeoutMs / 1000)}s.`,
+    `${label} timed out after ${Math.max(1, Math.round(safeTimeoutMs / 1000))}s.`,
   ) as Error & {
     status?: number;
   };
@@ -147,20 +183,29 @@ export async function withTimeout<T>(
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
+        onParentAbort = () => {
+          clientAborted = true;
+          const abortErr = createClientAbortError();
+          controller.abort(abortErr);
+          reject(abortErr);
+        };
+        parentSignal?.addEventListener('abort', onParentAbort, { once: true });
         timer = setTimeout(() => {
           timedOut = true;
           controller.abort(timeoutErr);
           reject(timeoutErr);
-        }, timeoutMs);
+        }, safeTimeoutMs);
       }),
     ]);
   } catch (err) {
+    if (clientAborted) throw createClientAbortError();
     if (timedOut) throw timeoutErr;
     throw err;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    if (onParentAbort) parentSignal?.removeEventListener('abort', onParentAbort);
     // Swallow late rejection if an aborted upstream task settles after Promise.race rejects.
-    if (timedOut) {
+    if (timedOut || clientAborted) {
       promise.catch(() => {});
     }
   }

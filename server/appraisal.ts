@@ -7,6 +7,7 @@ import type {
   ScanFrameInput,
 } from '../src/lib/appraisalTypes.ts';
 import {
+  createClientAbortError,
   defaultProcessEnv,
   parsePositiveIntEnv,
   withTimeout,
@@ -20,9 +21,13 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DEFAULT_MODEL_ID = 'gemini-4-hydrogen';
 const BACKUP_MODEL_ID = 'gemini-3.8-flash';
+const LITE_BACKUP_MODEL_ID = 'gemini-3.5-flash-lite';
 const RETRYABLE_STATUSES = new Set([429, 500, 503, 504]);
-const MAX_RETRIES_PER_MODEL = 1;
-const DEFAULT_GEMINI_TIMEOUT_MS = 30_000;
+const MAX_RETRIES_FINAL_MODEL = 1;
+const DEFAULT_GEMINI_TIMEOUT_MS = 22_000;
+const DEFAULT_TOTAL_SCAN_TIMEOUT_MS = 58_000;
+const MIN_REMAINING_MS_FOR_RETRY = 10_000;
+const DEFAULT_QUOTA_COOLDOWN_MS = 15 * 60_000;
 
 export const APPRAISAL_SYSTEM_INSTRUCTION = `You are a precision visual reader for Pokémon GO appraisal screenshots.
 Your ONLY job is to accurately read what is visible in each screenshot into structured JSON. Do NOT compute battle rankings or keep/transfer advice.
@@ -200,9 +205,16 @@ export function validateScanFrames(body: unknown): { frames?: ScanFrameInput[]; 
   return { frames };
 }
 
-export type GeminiScannerFn = (frames: ScanFrameInput[]) => Promise<AppraisalReading[]>;
+export type GeminiScannerFn = (
+  frames: ScanFrameInput[],
+  options?: { signal?: AbortSignal },
+) => Promise<AppraisalReading[]>;
 
-function extractApiError(error: unknown): { status: number; message: string } {
+function extractApiError(error: unknown): {
+  status: number;
+  message: string;
+  apiStatus?: string;
+} {
   if (error && typeof error === 'object') {
     const err = error as { status?: unknown; code?: unknown; message?: unknown };
     let statusCandidate =
@@ -211,15 +223,19 @@ function extractApiError(error: unknown): { status: number; message: string } {
       typeof err.message === 'string' && err.message.trim()
         ? err.message.trim()
         : 'Gemini appraisal scan failed.';
+    let apiStatus: string | undefined;
 
     // @google/genai ApiError often embeds raw JSON like {"error":{"code":503,"message":"..."}}.
     if (message.startsWith('{')) {
       try {
         const parsed = JSON.parse(message) as {
-          error?: { code?: unknown; message?: unknown };
+          error?: { code?: unknown; message?: unknown; status?: unknown };
           message?: unknown;
         };
         if (typeof parsed.error?.code === 'number') statusCandidate = parsed.error.code;
+        if (typeof parsed.error?.status === 'string' && parsed.error.status.trim()) {
+          apiStatus = parsed.error.status.trim();
+        }
         if (typeof parsed.error?.message === 'string' && parsed.error.message.trim()) {
           message = parsed.error.message.trim();
         } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
@@ -231,45 +247,150 @@ function extractApiError(error: unknown): { status: number; message: string } {
     }
 
     const status = statusCandidate >= 400 && statusCandidate < 600 ? statusCandidate : 502;
-    return { status, message };
+    return { status, message, apiStatus };
   }
   return { status: 502, message: 'Gemini appraisal scan failed.' };
+}
+
+export function isDailyQuotaError(status: number, message: string, apiStatus?: string): boolean {
+  if (status !== 429) return false;
+  const lower = message.toLowerCase();
+  if (lower.includes('per_minute') || lower.includes('per minute') || lower.includes('perminute')) {
+    return false;
+  }
+  return (
+    apiStatus?.toUpperCase() === 'RESOURCE_EXHAUSTED' ||
+    lower.includes('daily') ||
+    lower.includes('perday') ||
+    lower.includes('per_day') ||
+    lower.includes('per day') ||
+    lower.includes('quota') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('free_tier_requests') ||
+    /\blimit:\s*\d+/i.test(message)
+  );
+}
+
+export function resolveGeminiModels(env: EnvRecord = defaultProcessEnv()): string[] {
+  const explicitList = env.GEMINI_MODELS?.split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  if (explicitList && explicitList.length > 0) {
+    return [...new Set(explicitList)];
+  }
+  const primary = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL_ID;
+  const backup = env.GEMINI_BACKUP_MODEL?.trim() || BACKUP_MODEL_ID;
+  const lite = env.GEMINI_LITE_MODEL?.trim() || LITE_BACKUP_MODEL_ID;
+  return [...new Set([primary, backup, lite])];
+}
+
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  if (signal?.aborted) return Promise.reject(createClientAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createClientAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export async function runWithModelFallback<T>(
   models: string[],
   invoke: (modelId: string) => Promise<T>,
-  options?: { retriesPerModel?: number; delayMs?: number },
+  options?: {
+    retriesPerModel?: number;
+    delayMs?: number;
+    signal?: AbortSignal;
+    deadlineAt?: number;
+    minRemainingMsForRetry?: number;
+    cooldowns?: Map<string, number>;
+    cooldownMs?: number;
+    now?: () => number;
+  },
 ): Promise<{ result: T; modelUsed: string }> {
   const uniqueModels = [...new Set(models.map((m) => m.trim()).filter(Boolean))];
-  const retries = options?.retriesPerModel ?? MAX_RETRIES_PER_MODEL;
+  const nowFn = options?.now ?? Date.now;
+  const cooldowns = options?.cooldowns;
+  const cooldownMs = options?.cooldownMs ?? DEFAULT_QUOTA_COOLDOWN_MS;
+  let candidateModels = uniqueModels;
+
+  if (cooldowns && uniqueModels.length > 1) {
+    const nowMs = nowFn();
+    for (const [key, expiresAt] of cooldowns) {
+      if (expiresAt <= nowMs) cooldowns.delete(key);
+    }
+    const freshModels = uniqueModels.filter((m) => (cooldowns.get(m) ?? 0) <= nowMs);
+    if (freshModels.length > 0) {
+      candidateModels = freshModels;
+    }
+  }
+
   const baseDelay = options?.delayMs ?? 1000;
+  const minRemainingMs = options?.minRemainingMsForRetry ?? 0;
   let lastError: unknown;
 
-  for (let mIndex = 0; mIndex < uniqueModels.length; mIndex++) {
-    const modelId = uniqueModels[mIndex];
+  for (let mIndex = 0; mIndex < candidateModels.length; mIndex++) {
+    if (options?.signal?.aborted) {
+      throw createClientAbortError();
+    }
+    const modelId = candidateModels[mIndex];
+    const isLastModel = mIndex === candidateModels.length - 1;
+    // Fail over immediately from primary to backup when a backup model is available;
+    // only retry the final fallback model (unless retriesPerModel is explicitly overridden).
+    const retries = options?.retriesPerModel ?? (isLastModel ? MAX_RETRIES_FINAL_MODEL : 0);
+
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const result = await invoke(modelId);
         return { result, modelUsed: modelId };
       } catch (err) {
         lastError = err;
-        const { status } = extractApiError(err);
+        if (options?.signal?.aborted) {
+          throw createClientAbortError();
+        }
+        const { status, message, apiStatus } = extractApiError(err);
         if (!RETRYABLE_STATUSES.has(status)) {
           throw err;
         }
-        if (attempt < retries) {
+
+        if (cooldowns && cooldownMs > 0 && isDailyQuotaError(status, message, apiStatus)) {
+          cooldowns.set(modelId, nowFn() + cooldownMs);
+        }
+
+        const hasBudget = (extraDelayMs = 0) =>
+          options?.deadlineAt === undefined ||
+          options.deadlineAt - nowFn() - extraDelayMs >= minRemainingMs;
+
+        // Never retry the same model on HTTP 429 (quota/rate limit): fail over to the next
+        // model immediately (each model has its own quota) or return 429 to the caller.
+        const canRetrySameModel = status !== 429 && attempt < retries;
+        if (canRetrySameModel) {
           const jitter = baseDelay > 0 ? Math.floor(Math.random() * 250) : 0;
-          if (baseDelay > 0) {
-            await new Promise((resolve) => setTimeout(resolve, baseDelay * (attempt + 1) + jitter));
+          const waitMs = baseDelay > 0 ? baseDelay * (attempt + 1) + jitter : 0;
+          if (!hasBudget(waitMs)) {
+            throw err;
+          }
+          if (waitMs > 0) {
+            await waitWithAbort(waitMs, options?.signal);
           }
           continue;
         }
-        if (mIndex < uniqueModels.length - 1) {
+
+        if (!isLastModel) {
+          if (!hasBudget(0)) {
+            throw err;
+          }
           console.warn(
-            `[PKM-EVA] ${modelId} returned HTTP ${status}; falling back to backup model ${uniqueModels[mIndex + 1]}.`,
+            `[PKM-EVA] ${modelId} returned HTTP ${status}; falling back to backup model ${candidateModels[mIndex + 1]}.`,
           );
         }
+        break;
       }
     }
   }
@@ -279,6 +400,7 @@ export async function runWithModelFallback<T>(
 export async function scanWithGemini(
   frames: ScanFrameInput[],
   env: EnvRecord = defaultProcessEnv(),
+  options?: { signal?: AbortSignal; modelCooldowns?: Map<string, number> },
 ): Promise<AppraisalReading[]> {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -300,26 +422,49 @@ export async function scanWithGemini(
     parts.push({ inlineData: { data: frame.imageBase64, mimeType: frame.mimeType } });
   }
 
-  const primaryModel = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL_ID;
-  const backupModel = env.GEMINI_BACKUP_MODEL?.trim() || BACKUP_MODEL_ID;
+  const models = resolveGeminiModels(env);
   const timeoutMs = parsePositiveIntEnv('GEMINI_TIMEOUT_MS', DEFAULT_GEMINI_TIMEOUT_MS, env);
-  const { result: response } = await runWithModelFallback([primaryModel, backupModel], (modelId) =>
-    withTimeout(
-      (abortSignal) =>
-        ai.models.generateContent({
-          model: modelId,
-          contents: [{ role: 'user', parts }],
-          config: {
-            abortSignal,
-            systemInstruction: APPRAISAL_SYSTEM_INSTRUCTION,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: 'application/json',
-            responseSchema: APPRAISAL_RESPONSE_SCHEMA,
-          },
-        }),
-      timeoutMs,
-      `Gemini scan (${modelId})`,
-    ),
+  const totalTimeoutMs = Math.max(
+    timeoutMs,
+    parsePositiveIntEnv('GEMINI_TOTAL_TIMEOUT_MS', DEFAULT_TOTAL_SCAN_TIMEOUT_MS, env),
+  );
+  const deadlineAt = Date.now() + totalTimeoutMs;
+  const { result: response } = await runWithModelFallback(
+    models,
+    (modelId) => {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) {
+        const err = new Error(
+          `Gemini scan (${modelId}) timed out after ${Math.round(totalTimeoutMs / 1000)}s.`,
+        ) as Error & { status?: number };
+        err.status = 504;
+        throw err;
+      }
+      const attemptTimeoutMs = Math.min(timeoutMs, remainingMs);
+      return withTimeout(
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: modelId,
+            contents: [{ role: 'user', parts }],
+            config: {
+              abortSignal,
+              systemInstruction: APPRAISAL_SYSTEM_INSTRUCTION,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: APPRAISAL_RESPONSE_SCHEMA,
+            },
+          }),
+        attemptTimeoutMs,
+        `Gemini scan (${modelId})`,
+        options?.signal,
+      );
+    },
+    {
+      signal: options?.signal,
+      deadlineAt,
+      minRemainingMsForRetry: Math.min(MIN_REMAINING_MS_FOR_RETRY, timeoutMs),
+      cooldowns: options?.modelCooldowns,
+    },
   );
 
   const text = response.text?.trim();
@@ -361,8 +506,9 @@ export async function scanWithGemini(
 
 export async function handleScanAppraisal(
   body: unknown,
-  scanner: GeminiScannerFn = scanWithGemini,
-  context?: { ip?: string; guard?: ScanGuard },
+  scanner: GeminiScannerFn = (frames, options) =>
+    scanWithGemini(frames, defaultProcessEnv(), options),
+  context?: { ip?: string; guard?: ScanGuard; signal?: AbortSignal },
 ): Promise<{
   status: number;
   retryAfterSec?: number;
@@ -371,6 +517,10 @@ export async function handleScanAppraisal(
   const { frames, error } = validateScanFrames(body);
   if (error || !frames) {
     return { status: 400, body: { error: error ?? 'Invalid scan request.' } };
+  }
+
+  if (context?.signal?.aborted) {
+    return { status: 499, body: { error: 'Scan request was canceled by the client.' } };
   }
 
   let lease: { release: (refundDailyFrames?: boolean) => void } | null = null;
@@ -386,17 +536,25 @@ export async function handleScanAppraisal(
     lease = acquired;
   }
 
+  // Release concurrency slot immediately if the client disconnects (e.g., Cloudflare Worker
+  // request cancellation where JS finally blocks may not run after I/O termination).
+  const onAbort = () => {
+    lease?.release(false);
+  };
+  context?.signal?.addEventListener('abort', onAbort, { once: true });
+
   let refundBudget = false;
   try {
-    const results = await scanner(frames);
+    const results = await scanner(frames, { signal: context?.signal });
     return { status: 200, body: { results } };
   } catch (err) {
     const { status, message } = extractApiError(err);
     // Refund daily scan budget on immediate server failures (e.g., missing API key or 503 unavailable),
-    // but NOT on 504 timeouts because an aborted Gemini call may still complete and incur usage.
+    // but NOT on 504 timeouts or 499 client cancels because an aborted Gemini call may still incur usage.
     if (status >= 500 && status !== 504) refundBudget = true;
     return { status, body: { error: message } };
   } finally {
+    context?.signal?.removeEventListener('abort', onAbort);
     lease?.release(refundBudget);
   }
 }

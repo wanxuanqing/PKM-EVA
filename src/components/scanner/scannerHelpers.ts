@@ -56,6 +56,30 @@ export function isImageFile(file: File): boolean {
   return file.type.startsWith('image/') || /\.(png|jpe?g|webp|heic|heif|bmp|gif)$/i.test(file.name);
 }
 
+export function isNonRetryableQuotaError(status: number, message: string): boolean {
+  if (status !== 429) return false;
+  const lower = message.toLowerCase();
+  // Keep retrying short per-minute rate limits (per-IP cap or Gemini RPM/TPM).
+  if (
+    lower.includes('per_minute') ||
+    lower.includes('per minute') ||
+    lower.includes('perminute') ||
+    /\b\d+\/min\b/i.test(message)
+  ) {
+    return false;
+  }
+  return (
+    lower.includes('daily') ||
+    lower.includes('perday') ||
+    lower.includes('per_day') ||
+    lower.includes('per day') ||
+    lower.includes('quota') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('free_tier_requests') ||
+    /\blimit:\s*\d+/i.test(message)
+  );
+}
+
 export function makeSourceId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
