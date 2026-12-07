@@ -1,3 +1,5 @@
+import { readIvBarsFromRgba, type IvBarReading } from './ivBarReader';
+
 export type VideoSensitivity = 'fewer' | 'balanced' | 'more';
 
 export type ExtractedFrame = {
@@ -10,6 +12,7 @@ export type ExtractedFrame = {
   width: number;
   height: number;
   included: boolean;
+  pixelIvs?: IvBarReading | null;
 };
 
 export function frameToBase64(frame: Pick<ExtractedFrame, 'dataUrl'>): string {
@@ -370,9 +373,16 @@ function canvasToJpegFrame(
   const canvas = document.createElement('canvas');
   canvas.width = dstW;
   canvas.height = dstH;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas 2D context is unavailable in this browser.');
   ctx.drawImage(source, 0, cropY, srcW, srcH, 0, 0, dstW, dstH);
+  let pixelIvs: IvBarReading | null = null;
+  try {
+    const imageData = ctx.getImageData(0, 0, dstW, dstH);
+    pixelIvs = readIvBarsFromRgba(imageData.data, dstW, dstH);
+  } catch {
+    pixelIvs = null;
+  }
   const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
   return {
     id: makeFrameId(),
@@ -384,6 +394,7 @@ function canvasToJpegFrame(
     width: dstW,
     height: dstH,
     included: true,
+    pixelIvs,
   };
 }
 

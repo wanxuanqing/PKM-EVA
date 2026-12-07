@@ -119,6 +119,7 @@ export function ScannerPreview({
                 {frame.timestampSec !== undefined
                   ? formatTimestamp(frame.timestampSec)
                   : `#${index + 1}`}
+                {frame.pixelIvs ? ` · ${frame.pixelIvs.ivs.join('/')}` : ''}
               </span>
               <button
                 type="button"

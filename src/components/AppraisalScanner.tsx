@@ -27,6 +27,7 @@ import {
   isNonRetryableQuotaError,
   isVideoFile,
   makeSourceId,
+  mergePixelIvReading,
   readingIvs,
   toLibraryEntry,
   type PreviewFrame,
@@ -340,7 +341,8 @@ export function AppraisalScanner({
     let totalDupes = 0;
     let totalUnreadable = 0;
 
-    const buildItem = (frame: PreviewFrame, reading: AppraisalReading): ScannedItem => {
+    const buildItem = (frame: PreviewFrame, rawReading: AppraisalReading): ScannedItem => {
+      const reading = mergePixelIvReading(rawReading, frame.pixelIvs);
       const matched = reading.readable
         ? matchAppraisalSpecies(data.species, reading)
         : { best: null, candidates: [] };

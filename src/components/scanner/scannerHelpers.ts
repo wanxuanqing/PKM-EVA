@@ -2,6 +2,7 @@ import type { CollectionFlags, IVs, Settings, Species } from '../../types';
 import type { AppraisalReading } from '../../lib/appraisalTypes';
 import type { VerificationResult } from '../../lib/appraisalVerify';
 import type { ExtractedFrame } from '../../lib/frameExtract';
+import type { IvBarReading } from '../../lib/ivBarReader';
 import type { LibraryEntry } from '../../lib/library';
 import { copyGender } from '../../lib/assessment';
 
@@ -46,6 +47,27 @@ export function formatTimestamp(sec: number): string {
 export function readingIvs(reading: AppraisalReading): IVs | null {
   if (reading.attackIv === null || reading.defenseIv === null || reading.hpIv === null) return null;
   return [reading.attackIv, reading.defenseIv, reading.hpIv];
+}
+
+const IV_FIELD_SET = new Set(['attackIv', 'defenseIv', 'hpIv']);
+
+/**
+ * Overrides vision-model IV estimates with deterministic pixel-measured IVs when available,
+ * while preserving species, CP, HP, flags, and any non-IV uncertain fields from Gemini.
+ */
+export function mergePixelIvReading(
+  reading: AppraisalReading,
+  pixelIvs?: IvBarReading | null,
+): AppraisalReading {
+  if (!reading.readable || !pixelIvs) return reading;
+  const nonIvUncertain = reading.uncertainFields.filter((f) => !IV_FIELD_SET.has(f));
+  return {
+    ...reading,
+    attackIv: pixelIvs.ivs[0],
+    defenseIv: pixelIvs.ivs[1],
+    hpIv: pixelIvs.ivs[2],
+    uncertainFields: [...nonIvUncertain, ...pixelIvs.uncertainFields],
+  };
 }
 
 export function isVideoFile(file: File): boolean {
