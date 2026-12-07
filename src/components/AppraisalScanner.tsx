@@ -24,6 +24,7 @@ import { ScannerPreview } from './scanner/ScannerPreview';
 import { ScanReviewCard } from './scanner/ScanReviewCard';
 import {
   isImageFile,
+  isNonRetryableQuotaError,
   isVideoFile,
   makeSourceId,
   readingIvs,
@@ -390,11 +391,11 @@ export function AppraisalScanner({
                   : `Scanner endpoint returned HTTP ${res.status}. Make sure the backend API (Cloudflare Worker or Express server) is deployed with GEMINI_API_KEY configured.`;
               const isMissingKey =
                 res.status === 503 && message.toLowerCase().includes('gemini_api_key');
-              const isDailyCap = res.status === 429 && message.toLowerCase().includes('daily');
+              const isQuotaCap = isNonRetryableQuotaError(res.status, message);
               if (
                 RETRYABLE_HTTP_STATUSES.has(res.status) &&
                 !isMissingKey &&
-                !isDailyCap &&
+                !isQuotaCap &&
                 attempt < MAX_CHUNK_RETRIES
               ) {
                 const waitSec =

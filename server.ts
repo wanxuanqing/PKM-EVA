@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   APPRAISAL_SYSTEM_INSTRUCTION,
   handleScanAppraisal,
+  resolveGeminiModels,
   runWithModelFallback,
   scanWithGemini,
   validateScanFrames,
@@ -23,6 +24,7 @@ export {
   APPRAISAL_SYSTEM_INSTRUCTION,
   createCompressionMiddleware,
   handleScanAppraisal,
+  resolveGeminiModels,
   runWithModelFallback,
   ScanGuard,
   selectCompressionEncoding,
@@ -93,7 +95,11 @@ export async function createServerApp(options?: {
 
   app.use(createCompressionMiddleware());
 
-  const scanner = options?.scanner ?? scanWithGemini;
+  const modelCooldowns = new Map<string, number>();
+  const scanner: GeminiScannerFn =
+    options?.scanner ??
+    ((frames, scanOptions) =>
+      scanWithGemini(frames, undefined, { ...scanOptions, modelCooldowns }));
   const guard = options?.guard ?? new ScanGuard();
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -110,11 +116,27 @@ export async function createServerApp(options?: {
     express.json({ limit: '16mb' }),
     async (req: Request, res: Response) => {
       const ip = req.ip || req.socket.remoteAddress || 'unknown';
-      const result = await handleScanAppraisal(req.body, scanner, { ip, guard });
-      if (result.retryAfterSec !== undefined) {
-        res.setHeader('Retry-After', String(result.retryAfterSec));
+      const abortController = new AbortController();
+      const onClose = () => {
+        if (!res.writableEnded) {
+          abortController.abort();
+        }
+      };
+      res.on('close', onClose);
+      try {
+        const result = await handleScanAppraisal(req.body, scanner, {
+          ip,
+          guard,
+          signal: abortController.signal,
+        });
+        if (res.writableEnded || res.destroyed) return;
+        if (result.retryAfterSec !== undefined) {
+          res.setHeader('Retry-After', String(result.retryAfterSec));
+        }
+        res.status(result.status).json(result.body);
+      } finally {
+        res.off('close', onClose);
       }
-      res.status(result.status).json(result.body);
     },
   );
 
