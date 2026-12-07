@@ -29,7 +29,11 @@ import {
   withTimeout,
 } from '../server';
 import { createWorkerHandler } from '../worker';
-import { isNonRetryableQuotaError } from '../src/components/scanner/scannerHelpers';
+import { readIvBarsFromRgba } from '../src/lib/ivBarReader';
+import {
+  isNonRetryableQuotaError,
+  mergePixelIvReading,
+} from '../src/components/scanner/scannerHelpers';
 import {
   createWakeLockController,
   type WakeLockSentinelLike,
@@ -1199,5 +1203,248 @@ describe('server /api/scan-appraisal endpoint', () => {
     );
     expect(afterMidnight).toEqual({ result: 'ok-after-reset', modelUsed: 'gemini-4-hydrogen' });
     expect(allCooledCalls).toEqual(['gemini-4-hydrogen']);
+  });
+});
+
+describe('deterministic IV bar pixel reader', () => {
+  function renderSyntheticAppraisal(options: {
+    width: number;
+    height: number;
+    ivs: IVs;
+    cardLeftRatio?: number;
+    cardRightRatio?: number;
+    cardTopRatio?: number;
+    cardBottomRatio?: number;
+    nightShift?: boolean;
+    includeDividers?: boolean;
+    includeDialogueBox?: boolean;
+  }): Uint8ClampedArray {
+    const {
+      width,
+      height,
+      ivs,
+      cardLeftRatio = 0.08,
+      cardRightRatio = 0.5,
+      cardTopRatio = 0.7,
+      cardBottomRatio = 0.87,
+      nightShift = false,
+      includeDividers = true,
+      includeDialogueBox = true,
+    } = options;
+
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    const tint = (r: number, g: number, b: number): [number, number, number] =>
+      nightShift ? [r, Math.round(g * 0.93), Math.round(b * 0.83)] : [r, g, b];
+
+    const fillRect = (
+      x0: number,
+      x1: number,
+      y0: number,
+      y1: number,
+      rgb: [number, number, number],
+    ) => {
+      const [tr, tg, tb] = tint(rgb[0], rgb[1], rgb[2]);
+      const cx0 = Math.max(0, Math.floor(x0));
+      const cx1 = Math.min(width - 1, Math.floor(x1));
+      const cy0 = Math.max(0, Math.floor(y0));
+      const cy1 = Math.min(height - 1, Math.floor(y1));
+      for (let y = cy0; y <= cy1; y++) {
+        for (let x = cx0; x <= cx1; x++) {
+          const off = (y * width + x) * 4;
+          rgba[off] = tr;
+          rgba[off + 1] = tg;
+          rgba[off + 2] = tb;
+          rgba[off + 3] = 255;
+        }
+      }
+    };
+
+    // Dark team-leader / Pokémon backdrop
+    fillRect(0, width - 1, 0, height - 1, [60, 88, 130]);
+    // Upper full-width white Pokémon info panel
+    fillRect(width * 0.03, width * 0.97, height * 0.32, height * 0.48, [255, 255, 255]);
+    // Bottom full-width catch-location dialogue box (must not be confused with IV card)
+    if (includeDialogueBox) {
+      fillRect(width * 0.02, width * 0.98, height * 0.9, height * 0.98, [255, 255, 255]);
+    }
+
+    // Bottom-left white IV appraisal card
+    const cLeft = Math.round(width * cardLeftRatio);
+    const cRight = Math.round(width * cardRightRatio);
+    const cTop = Math.round(height * cardTopRatio);
+    const cBot = Math.round(height * cardBottomRatio);
+    const cW = cRight - cLeft;
+    const cH = cBot - cTop;
+    fillRect(cLeft, cRight, cTop, cBot, [255, 255, 255]);
+
+    // Circular orange badge overlapping top-left corner of the IV card (just like in-game)
+    fillRect(
+      cLeft - 10,
+      cLeft + Math.round(cW * 0.3),
+      cTop - 10,
+      cTop + Math.round(cH * 0.14),
+      [244, 198, 128],
+    );
+
+    const barLeft = cLeft + Math.round(cW * 0.12);
+    const barRight = cRight - Math.round(cW * 0.12);
+    const barWidth = barRight - barLeft + 1;
+    const barHeight = Math.max(6, Math.round(cH * 0.055));
+    const divWidth = Math.max(2, Math.round(barWidth * 0.016));
+    const div1Start = barLeft + Math.round(barWidth / 3) - Math.floor(divWidth / 2);
+    const div2Start = barLeft + Math.round((barWidth * 2) / 3) - Math.floor(divWidth / 2);
+
+    const seg1Start = barLeft;
+    const seg1End = div1Start - 1;
+    const seg2Start = div1Start + divWidth;
+    const seg2End = div2Start - 1;
+    const seg3Start = div2Start + divWidth;
+    const seg3End = barRight;
+
+    const rowRatios = [0.3, 0.55, 0.8];
+    for (let i = 0; i < 3; i++) {
+      const y0 = cTop + Math.round(cH * rowRatios[i]);
+      const y1 = y0 + barHeight - 1;
+      // Draw short label text placeholder above each bar (must not be mistaken for a bar)
+      fillRect(
+        barLeft,
+        barLeft + Math.round(barWidth * 0.22),
+        y0 - barHeight - 2,
+        y0 - 4,
+        [225, 151, 66],
+      );
+
+      // Empty gray track
+      fillRect(barLeft, barRight, y0, y1, [224, 224, 224]);
+
+      const iv = ivs[i];
+      if (iv === 15) {
+        fillRect(barLeft, barRight, y0, y1, [214, 130, 130]);
+      } else if (iv > 0) {
+        let fillEnd: number;
+        if (iv <= 5) {
+          fillEnd = seg1Start + Math.round(((seg1End - seg1Start + 1) * iv) / 5) - 1;
+        } else if (iv <= 10) {
+          fillEnd = seg2Start + Math.round(((seg2End - seg2Start + 1) * (iv - 5)) / 5) - 1;
+        } else {
+          fillEnd = seg3Start + Math.round(((seg3End - seg3Start + 1) * (iv - 10)) / 5) - 1;
+        }
+        fillRect(barLeft, fillEnd, y0, y1, [225, 151, 66]);
+      }
+
+      if (includeDividers) {
+        fillRect(div1Start, div1Start + divWidth - 1, y0, y1, [255, 255, 255]);
+        fillRect(div2Start, div2Start + divWidth - 1, y0, y1, [255, 255, 255]);
+      }
+    }
+
+    return rgba;
+  }
+
+  it('reads every IV from 0 to 15 accurately across compact phone, tall Android, tablet, and Night Shift screens', () => {
+    const triplets: IVs[] = [
+      [0, 0, 0],
+      [1, 2, 3],
+      [4, 5, 6],
+      [7, 8, 9],
+      [10, 11, 12],
+      [13, 14, 15],
+      [15, 15, 15],
+      [15, 14, 14],
+      [0, 15, 10],
+    ];
+
+    for (const expected of triplets) {
+      const rgba = renderSyntheticAppraisal({ width: 472, height: 1024, ivs: expected });
+      const res = readIvBarsFromRgba(rgba, 472, 1024);
+      expect(res).not.toBeNull();
+      expect(res?.ivs).toEqual(expected);
+      expect(res?.uncertainFields).toEqual([]);
+    }
+
+    // Compact 16:9 phone (360x640)
+    const compact = renderSyntheticAppraisal({ width: 360, height: 640, ivs: [1, 12, 13] });
+    expect(readIvBarsFromRgba(compact, 360, 640)?.ivs).toEqual([1, 12, 13]);
+
+    // Tall 20:9 Android with 3-line catch caption shifting card upward
+    const tallShifted = renderSyntheticAppraisal({
+      width: 540,
+      height: 1200,
+      ivs: [15, 15, 14],
+      cardTopRatio: 0.64,
+      cardBottomRatio: 0.82,
+    });
+    expect(readIvBarsFromRgba(tallShifted, 540, 1200)?.ivs).toEqual([15, 15, 14]);
+
+    // Tablet 3:4 aspect ratio where the IV card occupies a narrower horizontal slice
+    const tablet = renderSyntheticAppraisal({
+      width: 768,
+      height: 1024,
+      ivs: [5, 10, 14],
+      cardLeftRatio: 0.05,
+      cardRightRatio: 0.31,
+    });
+    expect(readIvBarsFromRgba(tablet, 768, 1024)?.ivs).toEqual([5, 10, 14]);
+
+    // Warm Night Shift / eye-comfort color tint still white-balances cleanly
+    const nightShift = renderSyntheticAppraisal({
+      width: 473,
+      height: 1024,
+      ivs: [15, 14, 14],
+      nightShift: true,
+    });
+    expect(readIvBarsFromRgba(nightShift, 473, 1024)?.ivs).toEqual([15, 14, 14]);
+  });
+
+  it('returns null on non-appraisal screens or missing dividers and merges pixel IVs cleanly with Gemini readings', () => {
+    // Missing vertical dividers fails geometric verification -> graceful null fallback
+    const noDividers = renderSyntheticAppraisal({
+      width: 472,
+      height: 1024,
+      ivs: [12, 13, 14],
+      includeDividers: false,
+    });
+    expect(readIvBarsFromRgba(noDividers, 472, 1024)).toBeNull();
+
+    // Solid white storage grid returns null
+    const whiteGrid = new Uint8ClampedArray(400 * 800 * 4).fill(255);
+    expect(readIvBarsFromRgba(whiteGrid, 400, 800)).toBeNull();
+
+    // mergePixelIvReading overrides drifted LLM IVs while preserving species, CP, HP, and non-IV flags
+    const geminiReading = {
+      id: 'f1',
+      readable: true,
+      reason: null,
+      speciesName: 'Scizor',
+      formHints: [],
+      attackIv: 15,
+      defenseIv: 13,
+      hpIv: 13,
+      cp: 1876,
+      hp: 116,
+      gender: 'female' as const,
+      isShadow: false,
+      isShiny: true,
+      isCostume: false,
+      isTraded: true,
+      isMaxBattle: false,
+      confidence: 'medium' as const,
+      uncertainFields: ['defenseIv', 'hpIv', 'cp'],
+    };
+    const pixelIvs = readIvBarsFromRgba(
+      renderSyntheticAppraisal({ width: 473, height: 1024, ivs: [15, 14, 14] }),
+      473,
+      1024,
+    );
+    const merged = mergePixelIvReading(geminiReading, pixelIvs);
+    expect([merged.attackIv, merged.defenseIv, merged.hpIv]).toEqual([15, 14, 14]);
+    expect(merged.uncertainFields).toEqual(['cp']);
+    expect(merged.speciesName).toBe('Scizor');
+    expect(merged.cp).toBe(1876);
+
+    // Falls back untouched when pixelIvs is null or reading is unreadable
+    expect(mergePixelIvReading(geminiReading, null)).toEqual(geminiReading);
+    const unreadable = { ...geminiReading, readable: false };
+    expect(mergePixelIvReading(unreadable, pixelIvs)).toEqual(unreadable);
   });
 });
