@@ -6,7 +6,13 @@ import type {
   AppraisalReading,
   ScanFrameInput,
 } from '../src/lib/appraisalTypes.ts';
-import { parsePositiveIntEnv, withTimeout, type ScanGuard } from './guard.ts';
+import {
+  defaultProcessEnv,
+  parsePositiveIntEnv,
+  withTimeout,
+  type EnvRecord,
+  type ScanGuard,
+} from './guard.ts';
 
 const MAX_FRAMES_PER_REQUEST = 6;
 const MAX_FRAME_BASE64_LENGTH = 6 * 1024 * 1024;
@@ -270,8 +276,11 @@ export async function runWithModelFallback<T>(
   throw lastError;
 }
 
-export async function scanWithGemini(frames: ScanFrameInput[]): Promise<AppraisalReading[]> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+export async function scanWithGemini(
+  frames: ScanFrameInput[],
+  env: EnvRecord = defaultProcessEnv(),
+): Promise<AppraisalReading[]> {
+  const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     const err = new Error('GEMINI_API_KEY is not configured on the server.') as Error & {
       status?: number;
@@ -291,9 +300,9 @@ export async function scanWithGemini(frames: ScanFrameInput[]): Promise<Appraisa
     parts.push({ inlineData: { data: frame.imageBase64, mimeType: frame.mimeType } });
   }
 
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL_ID;
-  const backupModel = process.env.GEMINI_BACKUP_MODEL?.trim() || BACKUP_MODEL_ID;
-  const timeoutMs = parsePositiveIntEnv('GEMINI_TIMEOUT_MS', DEFAULT_GEMINI_TIMEOUT_MS);
+  const primaryModel = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL_ID;
+  const backupModel = env.GEMINI_BACKUP_MODEL?.trim() || BACKUP_MODEL_ID;
+  const timeoutMs = parsePositiveIntEnv('GEMINI_TIMEOUT_MS', DEFAULT_GEMINI_TIMEOUT_MS, env);
   const { result: response } = await runWithModelFallback([primaryModel, backupModel], (modelId) =>
     withTimeout(
       (abortSignal) =>
