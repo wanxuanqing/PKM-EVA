@@ -584,3 +584,92 @@ export function parseLibraryImportJson(rawText: string): LibraryEntry[] {
   if (!valid.length) throw new Error('No valid Pokémon library entries found in this file.');
   return valid;
 }
+
+export type LibrarySortOrder = 'flagged' | 'newest' | 'verdict' | 'special' | 'iv-desc' | 'species';
+
+export function hasSpecialLibraryFlags(entry: LibraryEntry, species?: Species): boolean {
+  const sum = entry.ivs[0] + entry.ivs[1] + entry.ivs[2];
+  return Boolean(
+    species?.shadow ||
+    entry.flags.shiny ||
+    entry.flags.costume ||
+    entry.flags.maxBattle ||
+    entry.flags.alreadyTraded ||
+    entry.flags.rare ||
+    entry.flags.sentimental ||
+    sum === 45 ||
+    sum === 0,
+  );
+}
+
+/**
+ * Lower number = surfaces earlier under "Flagged first" review order:
+ * 0 = CP mismatch (needs fix), 1 = uncertain IVs / multiple form candidates,
+ * 2 = CP unverified, 3 = special flags (Shiny/Shadow/Costume/Max/Traded/4* /0*), 4 = standard.
+ */
+export function libraryEntryFlagPriority(entry: LibraryEntry, species?: Species): number {
+  if (entry.cpStatus === 'mismatch') return 0;
+  if ((entry.uncertainFields?.length ?? 0) > 0 || (entry.candidateIds?.length ?? 0) > 1) return 1;
+  if (entry.cpStatus === 'unverified') return 2;
+  if (hasSpecialLibraryFlags(entry, species)) return 3;
+  return 4;
+}
+
+const VERDICT_SORT_RANK: Record<string, number> = {
+  Keep: 0,
+  Review: 1,
+  Trade: 2,
+  Transfer: 3,
+};
+
+export function sortLibraryEntries(
+  entries: LibraryEntry[],
+  order: LibrarySortOrder,
+  evaluated: Map<string, EvaluatedLibraryEntry>,
+  byId: Map<string, Species>,
+): LibraryEntry[] {
+  if (order === 'newest' || entries.length <= 1) return entries;
+  const indexed = entries.map((entry, idx) => ({ entry, idx }));
+  const ivSum = (e: LibraryEntry) => e.ivs[0] + e.ivs[1] + e.ivs[2];
+
+  indexed.sort((a, b) => {
+    const spA = byId.get(a.entry.speciesId);
+    const spB = byId.get(b.entry.speciesId);
+    if (order === 'flagged') {
+      const pDiff = libraryEntryFlagPriority(a.entry, spA) - libraryEntryFlagPriority(b.entry, spB);
+      if (pDiff !== 0) return pDiff;
+      return a.idx - b.idx;
+    }
+    if (order === 'special') {
+      const sA = hasSpecialLibraryFlags(a.entry, spA) ? 0 : 1;
+      const sB = hasSpecialLibraryFlags(b.entry, spB) ? 0 : 1;
+      if (sA !== sB) return sA - sB;
+      const ivDiff = ivSum(b.entry) - ivSum(a.entry);
+      return ivDiff !== 0 ? ivDiff : a.idx - b.idx;
+    }
+    if (order === 'verdict') {
+      const vA = evaluated.get(a.entry.id)?.verdict?.verdict ?? a.entry.verdict;
+      const vB = evaluated.get(b.entry.id)?.verdict?.verdict ?? b.entry.verdict;
+      const rA = VERDICT_SORT_RANK[vA] ?? 4;
+      const rB = VERDICT_SORT_RANK[vB] ?? 4;
+      if (rA !== rB) return rA - rB;
+      const ivDiff = ivSum(b.entry) - ivSum(a.entry);
+      return ivDiff !== 0 ? ivDiff : a.idx - b.idx;
+    }
+    if (order === 'iv-desc') {
+      const ivDiff = ivSum(b.entry) - ivSum(a.entry);
+      return ivDiff !== 0 ? ivDiff : a.idx - b.idx;
+    }
+    if (order === 'species') {
+      const nameA = spA?.name ?? a.entry.speciesId;
+      const nameB = spB?.name ?? b.entry.speciesId;
+      const cmp = nameA.localeCompare(nameB);
+      if (cmp !== 0) return cmp;
+      const ivDiff = ivSum(b.entry) - ivSum(a.entry);
+      return ivDiff !== 0 ? ivDiff : a.idx - b.idx;
+    }
+    return a.idx - b.idx;
+  });
+
+  return indexed.map((x) => x.entry);
+}

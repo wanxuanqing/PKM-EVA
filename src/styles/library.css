@@ -73,7 +73,7 @@
 }
 .library-search-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 180px;
+  grid-template-columns: minmax(0, 1fr) 165px 180px;
   gap: 10px;
 }
 .library-actions-bar {

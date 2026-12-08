@@ -83,6 +83,7 @@ export function LibraryCard({
             CP mismatch
           </span>
         )}
+        {s.cpStatus === 'unverified' && <span className="scan-badge neutral">CP unverified</span>}
         {species?.shadow && <span className="scan-flag">Shadow</span>}
         {s.flags.shiny && <span className="scan-flag">Shiny</span>}
         {s.flags.costume && <span className="scan-flag">Costume</span>}

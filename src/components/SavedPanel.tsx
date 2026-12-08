@@ -6,9 +6,11 @@ import {
   exportLibraryJson,
   parseLibraryImportJson,
   revalidateEntryCp,
+  sortLibraryEntries,
   type EvaluatedLibraryEntry,
   type LibraryComparison,
   type LibraryEntry,
+  type LibrarySortOrder,
   type TriageStatus,
 } from '../lib/library';
 import type { IVSuggestion } from '../lib/appraisalVerify';
@@ -21,6 +23,26 @@ import { LibraryCard } from './library/LibraryCard';
 export type Saved = LibraryEntry;
 
 type FilterTab = 'All' | 'Keep' | 'NeedsFix' | 'Trade' | 'Review' | 'Transfer' | 'Outranked';
+
+const LIBRARY_SORT_STORAGE_KEY = 'pkm-eva:library-sort';
+const VALID_SORT_ORDERS = new Set<LibrarySortOrder>([
+  'flagged',
+  'newest',
+  'verdict',
+  'special',
+  'iv-desc',
+  'species',
+]);
+
+function loadInitialSortOrder(): LibrarySortOrder {
+  try {
+    const raw = localStorage.getItem(LIBRARY_SORT_STORAGE_KEY) as LibrarySortOrder | null;
+    if (raw && VALID_SORT_ORDERS.has(raw)) return raw;
+  } catch {
+    /* ignore private browsing storage errors */
+  }
+  return 'flagged';
+}
 
 function formatBackupDate(iso: string): string {
   const date = new Date(iso);
@@ -127,7 +149,17 @@ export function SavedPanel({
   const importRef = useRef<HTMLInputElement | null>(null);
   const [filter, setFilter] = useState<FilterTab>('All');
   const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [sortOrder, setSortOrder] = useState<LibrarySortOrder>(loadInitialSortOrder);
   const [search, setSearch] = useState('');
+
+  function handleSortChange(next: LibrarySortOrder) {
+    setSortOrder(next);
+    try {
+      localStorage.setItem(LIBRARY_SORT_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [pendingRestore, setPendingRestore] = useState<{
     fileName: string;
@@ -154,7 +186,7 @@ export function SavedPanel({
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return saved.filter((entry) => {
+    const filtered = saved.filter((entry) => {
       if (!matchesFilterTab(entry, filter, evaluated, comparisons)) return false;
       const evalItem = evaluated.get(entry.id);
       if (roleFilter !== 'All') {
@@ -166,7 +198,8 @@ export function SavedPanel({
       }
       return true;
     });
-  }, [saved, filter, roleFilter, search, evaluated, comparisons, byId]);
+    return sortLibraryEntries(filtered, sortOrder, evaluated, byId);
+  }, [saved, filter, roleFilter, sortOrder, search, evaluated, comparisons, byId]);
 
   const activeSelected = useMemo(
     () => new Set([...selectedIds].filter((id) => saved.some((e) => e.id === id))),
@@ -494,6 +527,21 @@ export function SavedPanel({
                 <option value="Raid">Raids</option>
                 <option value="Max">Max Battles</option>
                 <option value="Gym">Gym Defense</option>
+              </select>
+              <label className="sr-only" htmlFor="library-sort">
+                Sort library review order
+              </label>
+              <select
+                id="library-sort"
+                value={sortOrder}
+                onChange={(e) => handleSortChange(e.target.value as LibrarySortOrder)}
+              >
+                <option value="flagged">Sort: Flagged first</option>
+                <option value="newest">Sort: Newest first</option>
+                <option value="verdict">Sort: Keep / Verdict</option>
+                <option value="special">Sort: Special flags</option>
+                <option value="iv-desc">Sort: Highest IV%</option>
+                <option value="species">Sort: Species A–Z</option>
               </select>
             </div>
 

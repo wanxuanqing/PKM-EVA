@@ -12,6 +12,7 @@ import {
   exportLibraryCsv,
   exportLibraryJson,
   parseLibraryImportJson,
+  sortLibraryEntries,
   type LibraryEntry,
 } from '../src/lib/library';
 import {
@@ -235,5 +236,59 @@ describe('unified library cross-copy comparison, deduplication, and export', () 
     const csv = exportLibraryCsv(entries, evaluated, comparisons, byId);
     expect(csv).toContain('Species,Form ID,Dex #');
     expect(csv).toContain('Duskull,duskull,355,1,12,13');
+  });
+
+  it('sorts library entries by Flagged first, Special flags, Verdict, IV%, and Species', () => {
+    const clean = makeEntry('clean', 'duskull', [10, 10, 10], { cp: 400, cpStatus: 'verified' });
+    const shiny = makeEntry('shiny', 'bulbasaur', [12, 12, 12], {
+      cp: 500,
+      cpStatus: 'verified',
+      flags: { ...baseFlags, shiny: true },
+    });
+    const unverified = makeEntry('unverified', 'charizard', [14, 14, 14], {
+      cpStatus: 'unverified',
+    });
+    const uncertain = makeEntry('uncertain', 'azelf', [13, 13, 13], {
+      cp: 1800,
+      cpStatus: 'verified',
+      uncertainFields: ['defenseIv'],
+    });
+    const mismatch = makeEntry('mismatch', 'mewtwo', [15, 13, 13], {
+      cp: 4178,
+      cpStatus: 'mismatch',
+    });
+
+    const entries = [clean, shiny, unverified, uncertain, mismatch];
+    const evaluated = evalAll(entries);
+
+    expect(sortLibraryEntries(entries, 'flagged', evaluated, byId).map((e) => e.id)).toEqual([
+      'mismatch',
+      'uncertain',
+      'unverified',
+      'shiny',
+      'clean',
+    ]);
+    expect(sortLibraryEntries(entries, 'newest', evaluated, byId).map((e) => e.id)).toEqual([
+      'clean',
+      'shiny',
+      'unverified',
+      'uncertain',
+      'mismatch',
+    ]);
+    expect(sortLibraryEntries(entries, 'special', evaluated, byId)[0].id).toBe('shiny');
+    expect(sortLibraryEntries(entries, 'iv-desc', evaluated, byId).map((e) => e.id)).toEqual([
+      'unverified',
+      'mismatch',
+      'uncertain',
+      'shiny',
+      'clean',
+    ]);
+    expect(sortLibraryEntries(entries, 'species', evaluated, byId).map((e) => e.id)).toEqual([
+      'uncertain',
+      'shiny',
+      'unverified',
+      'clean',
+      'mismatch',
+    ]);
   });
 });
