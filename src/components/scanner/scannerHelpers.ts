@@ -74,14 +74,14 @@ export type ScanReviewOrder = 'flagged' | 'scan';
 
 /**
  * Priority rank for reviewing scanned frames after Gemini finishes:
- * 0 = CP mismatch, 1 = unreadable frame, 2 = multiple forms / uncertain IVs / unverified CP,
+ * 0 = CP mismatch, 1 = unreadable frame, 2 = uncertain CP / ambiguous form / uncertain IV / unverified CP,
  * 3 = special flags (Shadow/Shiny/Costume/Max/Traded/4* /0*), 4 = clean verified frame.
  */
 export function scannedItemFlagPriority(item: ScannedItem): number {
   if (item.reading.readable && item.verification.status === 'mismatch') return 0;
   if (!item.reading.readable) return 1;
   if (
-    item.candidates.length > 1 ||
+    item.verification.cpUncertain ||
     item.reading.uncertainFields.length > 0 ||
     item.verification.status === 'unverified'
   ) {
@@ -167,6 +167,14 @@ export function toLibraryEntry(
     ordinaryExtra: false,
     alreadyTraded: item.reading.isTraded,
   };
+  const nextUncertain = [
+    ...new Set([
+      ...item.reading.uncertainFields.filter((f) =>
+        item.verification.status === 'verified' ? f.toLowerCase() !== 'cp' : true,
+      ),
+      ...(item.verification.cpUncertain ? ['cp'] : []),
+    ]),
+  ];
   return {
     id: crypto.randomUUID(),
     speciesId: p.id,
@@ -186,7 +194,7 @@ export function toLibraryEntry(
     cpReason: item.verification.reason,
     suggestions: item.verification.suggestions,
     candidateIds: item.candidates.length > 1 ? item.candidates.map((c) => c.id) : undefined,
-    uncertainFields: item.reading.uncertainFields.length ? item.reading.uncertainFields : undefined,
+    uncertainFields: nextUncertain.length ? nextUncertain : undefined,
     triage: 'undecided',
     sourceName: item.frame.sourceName,
     timestampSec: item.frame.timestampSec,

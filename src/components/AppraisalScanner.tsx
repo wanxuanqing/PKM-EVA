@@ -6,7 +6,7 @@ import type {
   ScanFrameInput,
 } from '../lib/appraisalTypes';
 import {
-  matchAppraisalSpecies,
+  resolveAppraisalSpeciesAndVerify,
   verifyAppraisalStats,
   type IVSuggestion,
 } from '../lib/appraisalVerify';
@@ -345,26 +345,33 @@ export function AppraisalScanner({
     let totalUnreadable = 0;
 
     const buildItem = (frame: PreviewFrame, rawReading: AppraisalReading): ScannedItem => {
-      const reading = mergePixelIvReading(rawReading, frame.pixelIvs);
-      const matched = reading.readable
-        ? matchAppraisalSpecies(data.species, reading)
-        : { best: null, candidates: [] };
-      const ivs = reading.readable ? readingIvs(reading) : null;
-      const verification = verifyAppraisalStats(
-        matched.best,
+      const mergedReading = mergePixelIvReading(rawReading, frame.pixelIvs);
+      const ivs = mergedReading.readable ? readingIvs(mergedReading) : null;
+      const ivSource = frame.pixelIvs ? 'pixel' : 'gemini';
+      const resolved = resolveAppraisalSpeciesAndVerify(
+        data.species,
+        mergedReading,
         ivs,
-        reading.cp,
-        reading.hp,
         data.cpm,
-        reading.uncertainFields,
+        { ivSource },
       );
+      const baseUncertain = mergedReading.uncertainFields.filter((f) =>
+        resolved.verification.status === 'verified' ? f.toLowerCase() !== 'cp' : true,
+      );
+      const nextUncertain = [
+        ...new Set([
+          ...baseUncertain,
+          ...resolved.addedUncertainFields,
+          ...(resolved.verification.cpUncertain ? ['cp'] : []),
+        ]),
+      ];
       return {
         frame,
-        reading,
-        candidates: matched.candidates,
-        selectedSpecies: matched.best,
+        reading: { ...mergedReading, uncertainFields: nextUncertain },
+        candidates: resolved.candidates,
+        selectedSpecies: resolved.selectedSpecies,
         appliedIvs: ivs,
-        verification,
+        verification: resolved.verification,
       };
     };
 
@@ -570,15 +577,28 @@ export function AppraisalScanner({
     setScannedItems((prev) =>
       prev.map((item) => {
         if (item.frame.id !== targetId) return item;
+        const cleanedUncertain = item.reading.uncertainFields.filter((f) => f !== 'form');
         const verification = verifyAppraisalStats(
           species,
           item.appliedIvs,
           item.reading.cp,
           item.reading.hp,
           data.cpm,
-          item.reading.uncertainFields,
+          cleanedUncertain,
+          { ivSource: item.frame.pixelIvs ? 'pixel' : 'gemini' },
         );
-        const updated: ScannedItem = { ...item, selectedSpecies: species, verification };
+        const nextUncertain =
+          verification.status === 'verified'
+            ? cleanedUncertain.filter((f) => f.toLowerCase() !== 'cp')
+            : verification.cpUncertain
+              ? [...new Set([...cleanedUncertain, 'cp'])]
+              : cleanedUncertain;
+        const updated: ScannedItem = {
+          ...item,
+          reading: { ...item.reading, uncertainFields: nextUncertain },
+          selectedSpecies: species,
+          verification,
+        };
         applyItemToAssess(updated);
         return updated;
       }),
