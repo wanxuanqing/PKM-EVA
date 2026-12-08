@@ -7,7 +7,11 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import pointer from '../src/data/current.json';
 import type { Catalog, IVs } from '../src/types';
 import { statsAt } from '../src/lib/calculator';
-import { matchAppraisalSpecies, verifyAppraisalStats } from '../src/lib/appraisalVerify';
+import {
+  matchAppraisalSpecies,
+  resolveAppraisalSpeciesAndVerify,
+  verifyAppraisalStats,
+} from '../src/lib/appraisalVerify';
 import {
   computeResizeDimensions,
   extractUiBandsFromRgba,
@@ -1479,7 +1483,7 @@ describe('deterministic IV bar pixel reader', () => {
         readable?: boolean;
         status?: 'verified' | 'mismatch' | 'unverified';
         isShiny?: boolean;
-        candidates?: number;
+        uncertainFields?: string[];
       } = {},
     ): ScannedItem => ({
       frame: {
@@ -1499,9 +1503,9 @@ describe('deterministic IV bar pixel reader', () => {
         readable: overrides.readable ?? true,
         isShiny: overrides.isShiny ?? false,
         isTraded: false,
-        uncertainFields: [],
+        uncertainFields: overrides.uncertainFields ?? [],
       },
-      candidates: Array.from({ length: overrides.candidates ?? 1 }, () => byId.get('scizor')!),
+      candidates: [byId.get('scizor')!],
       selectedSpecies: byId.get('scizor')!,
       appliedIvs: [12, 12, 12],
       verification: {
@@ -1519,7 +1523,7 @@ describe('deterministic IV bar pixel reader', () => {
     const scanOrderItems = [
       makeReviewItem('clean'),
       makeReviewItem('shiny', { isShiny: true }),
-      makeReviewItem('forms', { candidates: 2 }),
+      makeReviewItem('forms', { uncertainFields: ['form'] }),
       makeReviewItem('unreadable', { readable: false }),
       makeReviewItem('mismatch', { status: 'mismatch' }),
     ];
@@ -1537,5 +1541,190 @@ describe('deterministic IV bar pixel reader', () => {
       'unreadable',
       'mismatch',
     ]);
+  });
+
+  it('auto-corrects mislabeled forms (Kyurem, Palkia, Giratina), evolved pre-evolution nicknames, and flags covered CP while keeping pixel IVs', () => {
+    const baseReading = {
+      id: 'r1',
+      readable: true,
+      reason: null,
+      speciesName: 'Kyurem',
+      formHints: [] as string[],
+      attackIv: 15,
+      defenseIv: 14,
+      hpIv: 14,
+      cp: 0,
+      hp: 0,
+      gender: 'unknown' as const,
+      isShadow: false,
+      isShiny: false,
+      isCostume: false,
+      isTraded: false,
+      isMaxBattle: false,
+      confidence: 'high' as const,
+      uncertainFields: [] as string[],
+    };
+
+    // 1a) Normal Kyurem mislabeled as Black Kyurem -> auto-corrected to Kyurem
+    const kyuremStats = statsAt(byId.get('kyurem')!.baseStats!, [15, 14, 14], 20, data.cpm);
+    const fixedKyurem = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Kyurem',
+        formHints: ['Black'],
+        cp: kyuremStats.cp,
+        hp: kyuremStats.hp,
+      },
+      [15, 14, 14],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(fixedKyurem.selectedSpecies?.id).toBe('kyurem');
+    expect(fixedKyurem.verification.status).toBe('verified');
+    expect(fixedKyurem.addedUncertainFields).toEqual([]);
+
+    // 1b) Normal Palkia mislabeled as Origin Palkia -> auto-corrected to Palkia
+    const palkiaStats = statsAt(byId.get('palkia')!.baseStats!, [15, 15, 14], 20, data.cpm);
+    const fixedPalkia = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Palkia',
+        formHints: ['Origin'],
+        attackIv: 15,
+        defenseIv: 15,
+        hpIv: 14,
+        cp: palkiaStats.cp,
+        hp: palkiaStats.hp,
+      },
+      [15, 15, 14],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(fixedPalkia.selectedSpecies?.id).toBe('palkia');
+    expect(fixedPalkia.verification.status).toBe('verified');
+
+    // 1c) Giratina (Altered) mislabeled as Origin -> auto-corrected to Giratina (Altered)
+    const giratinaStats = statsAt(
+      byId.get('giratina_altered')!.baseStats!,
+      [14, 15, 15],
+      20,
+      data.cpm,
+    );
+    const fixedGiratina = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Giratina',
+        formHints: ['Origin'],
+        attackIv: 14,
+        defenseIv: 15,
+        hpIv: 15,
+        cp: giratinaStats.cp,
+        hp: giratinaStats.hp,
+      },
+      [14, 15, 15],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(fixedGiratina.selectedSpecies?.id).toBe('giratina_altered');
+    expect(fixedGiratina.verification.status).toBe('verified');
+
+    // 1d) Equal-stat fused Kyurem without hint -> moves off normal Kyurem & flags 'form' for Black vs White confirmation
+    const blackKyuremStats = statsAt(
+      byId.get('kyurem_black')!.baseStats!,
+      [15, 15, 15],
+      20,
+      data.cpm,
+    );
+    const fusedKyurem = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Kyurem',
+        formHints: [],
+        attackIv: 15,
+        defenseIv: 15,
+        hpIv: 15,
+        cp: blackKyuremStats.cp,
+        hp: blackKyuremStats.hp,
+      },
+      [15, 15, 15],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(['kyurem_black', 'kyurem_white']).toContain(fusedKyurem.selectedSpecies?.id);
+    expect(fusedKyurem.verification.status).toBe('verified');
+    expect(fusedKyurem.addedUncertainFields).toContain('form');
+
+    // 2) Covered CP on tall Hoopa (Unbound) with exact pixel IVs -> flagged as CP uncertain, IVs kept!
+    const hoopaLv30 = statsAt(byId.get('hoopa_unbound')!.baseStats!, [15, 15, 14], 30, data.cpm);
+    const coveredHoopa = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Hoopa',
+        formHints: ['Unbound'],
+        attackIv: 15,
+        defenseIv: 15,
+        hpIv: 14,
+        cp: 35, // Last two digits covered by Hoopa's head
+        hp: hoopaLv30.hp,
+      },
+      [15, 15, 14],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(coveredHoopa.selectedSpecies?.id).toBe('hoopa_unbound');
+    expect(coveredHoopa.verification.status).toBe('unverified');
+    expect(coveredHoopa.verification.cpUncertain).toBe(true);
+    expect(coveredHoopa.verification.suggestions).toEqual([]);
+    expect(coveredHoopa.verification.reason).toContain('covered or uncertain');
+    expect(coveredHoopa.verification.reason).toContain('15/15/14');
+
+    // 3a) Renamed Duskull evolved into Dusknoir -> auto-resolved via evolution family CP+HP verification
+    const dusknoirLv25 = statsAt(byId.get('dusknoir')!.baseStats!, [14, 15, 15], 25, data.cpm);
+    const evolvedDusknoir = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Duskull',
+        formHints: [],
+        attackIv: 14,
+        defenseIv: 15,
+        hpIv: 15,
+        cp: dusknoirLv25.cp,
+        hp: dusknoirLv25.hp,
+      },
+      [14, 15, 15],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(evolvedDusknoir.selectedSpecies?.id).toBe('dusknoir');
+    expect(evolvedDusknoir.verification.status).toBe('verified');
+    expect(evolvedDusknoir.verification.inferredLevel).toBe(25);
+
+    // 3b) Renamed Duskull evolved into Dusknoir even when CP is obscured (HP exceeds Duskull/Dusclops max!)
+    const dusknoirLv50 = statsAt(byId.get('dusknoir')!.baseStats!, [15, 15, 15], 50, data.cpm);
+    const evolvedCoveredCp = resolveAppraisalSpeciesAndVerify(
+      data.species,
+      {
+        ...baseReading,
+        speciesName: 'Duskull',
+        formHints: [],
+        attackIv: 15,
+        defenseIv: 15,
+        hpIv: 15,
+        cp: null,
+        hp: dusknoirLv50.hp,
+      },
+      [15, 15, 15],
+      data.cpm,
+      { ivSource: 'pixel' },
+    );
+    expect(evolvedCoveredCp.selectedSpecies?.id).toBe('dusknoir');
+    expect(evolvedCoveredCp.addedUncertainFields).toContain('form');
+    expect(evolvedCoveredCp.candidates.map((c) => c.id)).toContain('duskull');
   });
 });

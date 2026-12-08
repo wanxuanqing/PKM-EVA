@@ -79,6 +79,12 @@ export function ScanReviewCard({
                 {activeItem.verification.inferredLevel}
               </span>
             )}
+            {activeItem.reading.readable &&
+              activeItem.verification.cpUncertain &&
+              activeItem.verification.reason && (
+                <p className="inline-warning">{activeItem.verification.reason}</p>
+              )}
+
             {activeItem.reading.readable && activeItem.verification.status === 'mismatch' && (
               <span className="scan-badge mismatch">
                 <Icon name="info" size={13} />
@@ -86,8 +92,19 @@ export function ScanReviewCard({
               </span>
             )}
             {activeItem.reading.readable && activeItem.verification.status === 'unverified' && (
-              <span className="scan-badge neutral">
-                {activeItem.verification.reason ?? 'CP unverified'}
+              <span
+                className={`scan-badge ${activeItem.verification.cpUncertain ? 'mismatch' : 'neutral'}`}
+              >
+                {activeItem.verification.cpUncertain && <Icon name="info" size={13} />}
+                {activeItem.verification.cpUncertain
+                  ? 'CP uncertain — IVs kept'
+                  : (activeItem.verification.reason ?? 'CP unverified')}
+              </span>
+            )}
+            {activeItem.reading.readable && activeItem.reading.uncertainFields.includes('form') && (
+              <span className="scan-badge mismatch">
+                <Icon name="info" size={13} />
+                Check form
               </span>
             )}
             {activeItem.reading.isShadow && <span className="scan-flag">Shadow</span>}
@@ -119,6 +136,12 @@ export function ScanReviewCard({
           </div>
         </div>
       )}
+
+      {activeItem.reading.readable &&
+        activeItem.verification.cpUncertain &&
+        activeItem.verification.reason && (
+          <p className="inline-warning">{activeItem.verification.reason}</p>
+        )}
 
       {activeItem.reading.readable && activeItem.verification.status === 'mismatch' && (
         <div className="scan-mismatch-box">
@@ -186,7 +209,9 @@ export function ScanReviewCard({
             {scannedItems.map((item, idx) => {
               const stateClass = !item.reading.readable
                 ? 'unreadable'
-                : item.verification.status === 'mismatch'
+                : item.verification.status === 'mismatch' ||
+                    item.verification.cpUncertain ||
+                    item.reading.uncertainFields.includes('form')
                   ? 'mismatch'
                   : item.verification.status === 'verified'
                     ? 'verified'

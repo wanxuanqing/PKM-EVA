@@ -368,20 +368,33 @@ export function revalidateEntryCp(
   species: Species | null,
   cpm: readonly number[],
 ): LibraryEntry {
-  if (entry.cp === undefined || entry.cp === null) return entry;
+  const prevUncertain = (entry.uncertainFields ?? []).filter((f) => f !== 'form');
+  if (entry.cp === undefined || entry.cp === null) {
+    return {
+      ...entry,
+      uncertainFields: prevUncertain.length ? prevUncertain : undefined,
+    };
+  }
   const check = verifyAppraisalStats(
     species,
     entry.ivs,
     entry.cp,
     entry.hp ?? null,
     cpm,
-    entry.uncertainFields ?? [],
+    prevUncertain,
   );
+  const nextUncertain =
+    check.status === 'verified'
+      ? prevUncertain.filter((f) => f.toLowerCase() !== 'cp')
+      : check.cpUncertain && !prevUncertain.some((f) => f.toLowerCase() === 'cp')
+        ? [...prevUncertain, 'cp']
+        : prevUncertain;
   return {
     ...entry,
     cpStatus: check.status,
     cpReason: check.reason,
     suggestions: check.suggestions,
+    uncertainFields: nextUncertain.length ? nextUncertain : undefined,
     settings: {
       ...entry.settings,
       currentLevel: check.inferredLevel ?? entry.settings.currentLevel,
@@ -604,12 +617,12 @@ export function hasSpecialLibraryFlags(entry: LibraryEntry, species?: Species): 
 
 /**
  * Lower number = surfaces earlier under "Flagged first" review order:
- * 0 = CP mismatch (needs fix), 1 = uncertain IVs / multiple form candidates,
+ * 0 = CP mismatch (needs fix), 1 = explicitly flagged uncertain field (covered CP / ambiguous form / IV),
  * 2 = CP unverified, 3 = special flags (Shiny/Shadow/Costume/Max/Traded/4* /0*), 4 = standard.
  */
 export function libraryEntryFlagPriority(entry: LibraryEntry, species?: Species): number {
   if (entry.cpStatus === 'mismatch') return 0;
-  if ((entry.uncertainFields?.length ?? 0) > 0 || (entry.candidateIds?.length ?? 0) > 1) return 1;
+  if ((entry.uncertainFields?.length ?? 0) > 0) return 1;
   if (entry.cpStatus === 'unverified') return 2;
   if (hasSpecialLibraryFlags(entry, species)) return 3;
   return 4;

@@ -64,7 +64,12 @@ function matchesFilterTab(
   const v = evaluated.get(entry.id)?.verdict?.verdict ?? entry.verdict;
   const comp = comparisons.get(entry.id);
   if (tab === 'All') return true;
-  if (tab === 'NeedsFix') return entry.cpStatus === 'mismatch';
+  if (tab === 'NeedsFix') {
+    return (
+      entry.cpStatus === 'mismatch' ||
+      Boolean(entry.uncertainFields?.some((f) => f === 'cp' || f === 'form'))
+    );
+  }
   if (tab === 'Outranked') return comp?.isFullyOutranked === true;
   if (tab === 'Keep')
     return (

@@ -41,15 +41,24 @@ Follow these strict Pokémon GO reading rules for every image:
    - Completely filled bright pink/red bar (full 3rd segment) = 15.
    - Within each 5-point segment, measure the fractional fill carefully (1–4 in segment 1, 6–9 in segment 2, 11–14 in segment 3).
    - If a bar boundary is ambiguous by ±1, still provide your best integer estimate AND include the field name ("attackIv", "defenseIv", or "hpIv") in uncertainFields.
-2. True Species Identification (Ignore Custom Nicknames):
-   - Players frequently rename Pokémon with custom nicknames (e.g., "GL #4", "98%", "Bob", "15/15/14").
-   - ALWAYS determine the true Pokémon species from: (a) the Candy label (e.g., "DUSKULL CANDY" -> Duskull evolutionary family), (b) the Team Leader dialogue text, and (c) the Pokémon's visual appearance, types, and evolution stage.
-   - Never copy a player nickname into speciesName.
+2. True Species Identification (Ignore Custom & Outdated Pre-Evolution Nicknames):
+   - Players frequently rename Pokémon with custom nicknames (e.g., "GL #4", "98%", "Bob", "15/15/14") AND when a renamed Pokémon evolves, Pokémon GO keeps the old pre-evolution nickname above the HP bar (e.g., an evolved Dusknoir still nicknamed "Duskull", or a Swampert nicknamed "Mudkip*").
+   - ALWAYS determine the true CURRENT evolved species in this strict priority order:
+     (a) FIRST & MOST AUTHORITATIVE: the bottom Team Leader dialogue text (e.g., "This Dusknoir was caught on..." or "This Umbreon was caught on..."). Pokémon GO always prints the true current evolved species name in that sentence.
+     (b) SECOND: the Pokémon's 3D visual appearance, types, and evolution stage.
+     (c) THIRD: the Candy label ONLY to identify the evolutionary family (Candy always shows the base stage, e.g., "DUSKULL CANDY" even on a Dusknoir).
+   - Never copy a player nickname above the HP bar into speciesName when it conflicts with the bottom dialogue sentence or the 3D Pokémon.
 3. Forms & Regional Variants:
-   - Put regional or battle form cues into formHints (e.g., "Alolan", "Galarian", "Hisuian", "Paldean", "Origin", "Altered", "Mega", "Mega X", "Mega Y", "Primal", "Therian", "Incarnate", "Hero", "Crowned", "Dusk Mane", "Dawn Wings", "Armored", "Trash", "Sandy", "Plant", "Sunny", "Overcast", "Male", "Female").
-   - Leave formHints empty for standard regular forms.
+   - Leave formHints EMPTY ([]) for standard/regular forms. Never guess an alternate form unless its distinct visual features are unmistakably shown.
+   - Key form visual distinctions:
+     * Kyurem: standard gray/ice-blue hunched dragon -> []; Black Kyurem (dark black electrified arm/tail turbine) -> ["Black"]; White Kyurem (bright white flared fiery tail/arms) -> ["White"].
+     * Palkia & Dialga: standard bipedal upright form -> []; quadruped centaur/horse-like Origin Forme -> ["Origin"].
+     * Giratina: 6-legged walker with broad wings -> ["Altered"]; legless floating serpent with 6 spiked wing-tendrils -> ["Origin"].
+     * Hoopa: small floating ring sprite -> []; huge 6-armed purple/pink genie -> ["Unbound"].
+   - Also put regional or other battle form cues into formHints when clearly visible (e.g., "Alolan", "Galarian", "Hisuian", "Paldean", "Mega", "Mega X", "Mega Y", "Primal", "Therian", "Incarnate", "Hero", "Crowned", "Dusk Mane", "Dawn Wings", "Armored", "Trash", "Sandy", "Plant", "Sunny", "Overcast", "Male", "Female").
 4. Visible Stats & Copy Flags:
-   - Read visible CP (integer above the Pokémon) and max HP (the denominator in "123/123 HP" or single HP integer if visible; null if covered by the appraisal overlay).
+   - Read visible CP (white "CP1234" integer at the top above the Pokémon) and max HP (denominator in "123/123 HP" or single HP integer; null if covered).
+   - IMPORTANT for covered CP: tall or flying Pokémon models often block one or more CP digits (e.g., "CP35__" or "CP__1"). If ANY digit of CP is covered, clipped, blurred, or ambiguous, return cp = null if unreadable — or if you provide a partial/uncertain estimate, ALWAYS add "cp" to uncertainFields. Never silently guess hidden CP digits.
    - Read gender symbol if visible: "male" (♂), "female" (♀), or "unknown" (genderless or obscured).
    - isShadow: true only if Shadow aura/purple smoke, red eyes, Shadow icon, or "PURIFY" button is visible.
    - isShiny: true only if shiny sparkles icon or unmistakable shiny coloration is visible.

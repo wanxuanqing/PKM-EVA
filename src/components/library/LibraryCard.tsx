@@ -83,13 +83,31 @@ export function LibraryCard({
             CP mismatch
           </span>
         )}
-        {s.cpStatus === 'unverified' && <span className="scan-badge neutral">CP unverified</span>}
+        {s.cpStatus === 'unverified' && s.uncertainFields?.includes('cp') && (
+          <span className="scan-badge mismatch">
+            <Icon name="info" size={12} />
+            CP uncertain
+          </span>
+        )}
+        {s.cpStatus === 'unverified' && !s.uncertainFields?.includes('cp') && (
+          <span className="scan-badge neutral">CP unverified</span>
+        )}
+        {s.uncertainFields?.includes('form') && (
+          <span className="scan-badge mismatch">
+            <Icon name="info" size={12} />
+            Check form
+          </span>
+        )}
         {species?.shadow && <span className="scan-flag">Shadow</span>}
         {s.flags.shiny && <span className="scan-flag">Shiny</span>}
         {s.flags.costume && <span className="scan-flag">Costume</span>}
         {s.flags.maxBattle && <span className="scan-flag">Max</span>}
         {s.flags.alreadyTraded && <span className="scan-flag">Traded</span>}
       </div>
+
+      {s.cpStatus === 'unverified' && s.uncertainFields?.includes('cp') && s.cpReason && (
+        <p className="inline-warning">{s.cpReason}</p>
+      )}
 
       {s.candidateIds && s.candidateIds.length > 1 && (
         <div className="scan-chip-row" role="group" aria-label={`Form options for ${name}`}>
