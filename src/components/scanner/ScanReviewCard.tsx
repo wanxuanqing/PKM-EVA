@@ -1,14 +1,21 @@
 import type { Species } from '../../types';
 import type { IVSuggestion } from '../../lib/appraisalVerify';
 import { Icon } from '../Icon';
-import { formatTimestamp, type ScannedItem } from './scannerHelpers';
+import {
+  formatTimestamp,
+  scannedItemFlagPriority,
+  type ScannedItem,
+  type ScanReviewOrder,
+} from './scannerHelpers';
 
 export function ScanReviewCard({
   activeItem,
   activeIndex,
   scannedItems,
   readableBatchCount,
+  reviewOrder,
   canAddToLibrary,
+  onReviewOrderChange,
   onSwitchFormCandidate,
   onApplySuggestionChip,
   onAddScannedBatchToLibrary,
@@ -18,12 +25,15 @@ export function ScanReviewCard({
   activeIndex: number;
   scannedItems: ScannedItem[];
   readableBatchCount: number;
+  reviewOrder: ScanReviewOrder;
   canAddToLibrary: boolean;
+  onReviewOrderChange: (order: ScanReviewOrder) => void;
   onSwitchFormCandidate: (species: Species) => void;
   onApplySuggestionChip: (suggestion: IVSuggestion) => void;
   onAddScannedBatchToLibrary: () => void;
   onSelectQueueItem: (index: number) => void;
 }) {
+  const flaggedCount = scannedItems.filter((item) => scannedItemFlagPriority(item) < 4).length;
   return (
     <section className="scan-review-card" aria-label="Appraisal scan review">
       <div className="scan-review-top">
@@ -148,42 +158,67 @@ export function ScanReviewCard({
       )}
 
       {scannedItems.length > 1 && (
-        <div className="scan-queue" role="group" aria-label="Scanned frames queue">
-          {scannedItems.map((item, idx) => {
-            const stateClass = !item.reading.readable
-              ? 'unreadable'
-              : item.verification.status === 'verified'
-                ? 'verified'
+        <>
+          <div className="scan-queue-head">
+            <span className="scan-sublabel">
+              Review order{flaggedCount > 0 ? ` (${flaggedCount} flagged)` : ''}:
+            </span>
+            <div className="scan-order-toggle" role="group" aria-label="Scan review order">
+              <button
+                type="button"
+                aria-pressed={reviewOrder === 'flagged'}
+                className={reviewOrder === 'flagged' ? 'scan-chip active' : 'scan-chip'}
+                onClick={() => onReviewOrderChange('flagged')}
+              >
+                Flagged first
+              </button>
+              <button
+                type="button"
+                aria-pressed={reviewOrder === 'scan'}
+                className={reviewOrder === 'scan' ? 'scan-chip active' : 'scan-chip'}
+                onClick={() => onReviewOrderChange('scan')}
+              >
+                Scan order
+              </button>
+            </div>
+          </div>
+          <div className="scan-queue" role="group" aria-label="Scanned frames queue">
+            {scannedItems.map((item, idx) => {
+              const stateClass = !item.reading.readable
+                ? 'unreadable'
                 : item.verification.status === 'mismatch'
                   ? 'mismatch'
-                  : 'neutral';
-            const itemLabel =
-              item.selectedSpecies?.name ?? item.reading.speciesName ?? `Frame ${idx + 1}`;
-            return (
-              <button
-                key={item.frame.id}
-                type="button"
-                aria-label={`Review ${itemLabel}`}
-                aria-pressed={idx === activeIndex}
-                className={`scan-queue-item ${idx === activeIndex ? 'active' : ''}`}
-                onClick={() => onSelectQueueItem(idx)}
-              >
-                <img src={item.frame.dataUrl} alt="" />
-                <span>
-                  <b>{itemLabel}</b>
-                  <small>
-                    <span className={`scan-dot ${stateClass}`} />
-                    {item.reading.readable
-                      ? item.appliedIvs
-                        ? item.appliedIvs.join('/')
-                        : 'No IVs'
-                      : 'Unreadable'}
-                  </small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  : item.verification.status === 'verified'
+                    ? 'verified'
+                    : 'neutral';
+              const itemLabel =
+                item.selectedSpecies?.name ?? item.reading.speciesName ?? `Frame ${idx + 1}`;
+              return (
+                <button
+                  key={item.frame.id}
+                  type="button"
+                  aria-label={`Review ${itemLabel}`}
+                  aria-pressed={idx === activeIndex}
+                  className={`scan-queue-item ${idx === activeIndex ? 'active' : ''}`}
+                  onClick={() => onSelectQueueItem(idx)}
+                >
+                  <img src={item.frame.dataUrl} alt="" />
+                  <span>
+                    <b>{itemLabel}</b>
+                    <small>
+                      <span className={`scan-dot ${stateClass}`} />
+                      {item.reading.readable
+                        ? item.appliedIvs
+                          ? item.appliedIvs.join('/')
+                          : 'No IVs'
+                        : 'Unreadable'}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
     </section>
   );

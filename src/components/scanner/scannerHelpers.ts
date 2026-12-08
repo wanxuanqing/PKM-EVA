@@ -70,6 +70,49 @@ export function mergePixelIvReading(
   };
 }
 
+export type ScanReviewOrder = 'flagged' | 'scan';
+
+/**
+ * Priority rank for reviewing scanned frames after Gemini finishes:
+ * 0 = CP mismatch, 1 = unreadable frame, 2 = multiple forms / uncertain IVs / unverified CP,
+ * 3 = special flags (Shadow/Shiny/Costume/Max/Traded/4* /0*), 4 = clean verified frame.
+ */
+export function scannedItemFlagPriority(item: ScannedItem): number {
+  if (item.reading.readable && item.verification.status === 'mismatch') return 0;
+  if (!item.reading.readable) return 1;
+  if (
+    item.candidates.length > 1 ||
+    item.reading.uncertainFields.length > 0 ||
+    item.verification.status === 'unverified'
+  ) {
+    return 2;
+  }
+  const ivSum = item.appliedIvs ? item.appliedIvs[0] + item.appliedIvs[1] + item.appliedIvs[2] : -1;
+  if (
+    item.reading.isShadow ||
+    item.reading.isShiny ||
+    item.reading.isCostume ||
+    item.reading.isMaxBattle ||
+    item.reading.isTraded ||
+    ivSum === 45 ||
+    ivSum === 0
+  ) {
+    return 3;
+  }
+  return 4;
+}
+
+export function sortScannedItemsForReview(
+  items: ScannedItem[],
+  order: ScanReviewOrder,
+): ScannedItem[] {
+  if (order === 'scan' || items.length <= 1) return items;
+  return items
+    .map((item, idx) => ({ item, idx, priority: scannedItemFlagPriority(item) }))
+    .sort((a, b) => a.priority - b.priority || a.idx - b.idx)
+    .map((x) => x.item);
+}
+
 export function isVideoFile(file: File): boolean {
   return file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name);
 }

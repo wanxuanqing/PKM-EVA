@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Catalog, Settings, Species } from '../types';
 import type {
   AppraisalReading,
@@ -29,11 +29,13 @@ import {
   makeSourceId,
   mergePixelIvReading,
   readingIvs,
+  sortScannedItemsForReview,
   toLibraryEntry,
   type PreviewFrame,
   type QueuedSource,
   type ScannedApplyPayload,
   type ScannedItem,
+  type ScanReviewOrder,
 } from './scanner/scannerHelpers';
 
 export type { ScannedApplyPayload };
@@ -147,7 +149,8 @@ export function AppraisalScanner({
   const [error, setError] = useState('');
   const [statusNote, setStatusNote] = useState('');
   const [scannedItems, setScannedItems] = useState<ScannedItem[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeFrameId, setActiveFrameId] = useState<string | null>(null);
+  const [reviewOrder, setReviewOrder] = useState<ScanReviewOrder>('flagged');
   const wakeLockState = useScreenWakeLock(extracting || scanning);
 
   const applyItemToAssess = useCallback(
@@ -315,7 +318,7 @@ export function AppraisalScanner({
     setSources([]);
     setFrames([]);
     setScannedItems([]);
-    setActiveIndex(0);
+    setActiveFrameId(null);
     setError('');
     setStatusNote('');
     setScanProgress(null);
@@ -499,13 +502,14 @@ export function AppraisalScanner({
       });
 
       setScannedItems(items);
-      const firstReadableIdx = items.findIndex(
+      const ordered = sortScannedItemsForReview(items, reviewOrder);
+      const firstReadable = ordered.find(
         (item) => item.reading.readable && item.selectedSpecies !== null,
       );
-      const targetIdx = firstReadableIdx >= 0 ? firstReadableIdx : 0;
-      setActiveIndex(targetIdx);
-      if (firstReadableIdx >= 0) {
-        applyItemToAssess(items[firstReadableIdx]);
+      const target = firstReadable ?? ordered[0] ?? null;
+      setActiveFrameId(target?.frame.id ?? null);
+      if (firstReadable) {
+        applyItemToAssess(firstReadable);
       }
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') {
@@ -541,18 +545,31 @@ export function AppraisalScanner({
     );
   }
 
+  const orderedScannedItems = useMemo(
+    () => sortScannedItemsForReview(scannedItems, reviewOrder),
+    [scannedItems, reviewOrder],
+  );
+  const resolvedActiveIndex = orderedScannedItems.findIndex(
+    (item) => item.frame.id === activeFrameId,
+  );
+  const activeIndex = resolvedActiveIndex >= 0 ? resolvedActiveIndex : 0;
+  const activeItem = orderedScannedItems[activeIndex] ?? null;
+
   function selectQueueItem(index: number) {
-    setActiveIndex(index);
-    const item = scannedItems[index];
-    if (item && item.selectedSpecies) {
+    const item = orderedScannedItems[index];
+    if (!item) return;
+    setActiveFrameId(item.frame.id);
+    if (item.selectedSpecies) {
       applyItemToAssess(item);
     }
   }
 
   function switchFormCandidate(species: Species) {
+    const targetId = activeItem?.frame.id;
+    if (!targetId) return;
     setScannedItems((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== activeIndex) return item;
+      prev.map((item) => {
+        if (item.frame.id !== targetId) return item;
         const verification = verifyAppraisalStats(
           species,
           item.appliedIvs,
@@ -569,9 +586,11 @@ export function AppraisalScanner({
   }
 
   function applySuggestionChip(suggestion: IVSuggestion) {
+    const targetId = activeItem?.frame.id;
+    if (!targetId) return;
     setScannedItems((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== activeIndex) return item;
+      prev.map((item) => {
+        if (item.frame.id !== targetId) return item;
         const verification = verifyAppraisalStats(
           item.selectedSpecies,
           suggestion.ivs,
@@ -595,7 +614,6 @@ export function AppraisalScanner({
   const readableBatchCount = scannedItems.filter(
     (i) => i.reading.readable && i.selectedSpecies && i.appliedIvs,
   ).length;
-  const activeItem = scannedItems[activeIndex] ?? null;
 
   return (
     <div className="scanner-wrap">
@@ -717,9 +735,11 @@ export function AppraisalScanner({
         <ScanReviewCard
           activeItem={activeItem}
           activeIndex={activeIndex}
-          scannedItems={scannedItems}
+          scannedItems={orderedScannedItems}
           readableBatchCount={readableBatchCount}
+          reviewOrder={reviewOrder}
           canAddToLibrary={Boolean(onAddToLibrary)}
+          onReviewOrderChange={setReviewOrder}
           onSwitchFormCandidate={switchFormCandidate}
           onApplySuggestionChip={applySuggestionChip}
           onAddScannedBatchToLibrary={addScannedBatchToLibrary}

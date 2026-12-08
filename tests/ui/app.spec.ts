@@ -1176,6 +1176,13 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   await page.getByRole('button', { name: 'Scan & add 3 frames to Library', exact: true }).click();
 
   await expect(page.locator('.saved-card')).toHaveCount(3);
+  // Flagged-first default puts CP-mismatched Mewtwo right at the top for immediate review
+  await expect(page.locator('.saved-card').first()).toContainText('Mewtwo');
+  await page.locator('#library-sort').selectOption('species');
+  await expect(page.locator('.saved-card').first()).toContainText('Duskull');
+  await page.locator('#library-sort').selectOption('flagged');
+  await expect(page.locator('.saved-card').first()).toContainText('Mewtwo');
+
   await expect(page.getByText('#1 in library for', { exact: false })).toBeVisible();
   await expect(page.getByText('Outranked in', { exact: false })).toBeVisible();
 

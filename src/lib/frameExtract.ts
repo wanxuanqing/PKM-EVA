@@ -124,16 +124,16 @@ function measureRectColors(
 
 /**
  * Detects a vertical non-white backdrop gap cutting through the white Pokémon info card
- * (x: 8%–92%, y: 40%–52%), which appears when two cards are sliding side-by-side mid-swipe.
+ * (x: 6%–94%, y: 38%–52%), which appears when two cards are sliding side-by-side mid-swipe.
  */
 export function hasSplitCardSeamFromRgba(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
 ): boolean {
-  const x0 = Math.floor(width * 0.08);
-  const x1 = Math.max(x0 + 1, Math.floor(width * 0.92));
-  const y0 = Math.floor(height * 0.4);
+  const x0 = Math.floor(width * 0.06);
+  const x1 = Math.max(x0 + 1, Math.floor(width * 0.94));
+  const y0 = Math.floor(height * 0.38);
   const y1 = Math.max(y0 + 1, Math.floor(height * 0.52));
   const rows = y1 - y0;
   const cols = x1 - x0;
@@ -157,7 +157,7 @@ export function hasSplitCardSeamFromRgba(
     if (ratio < minColBrightRatio) minColBrightRatio = ratio;
   }
   const overallBrightRatio = totalBright / (cols * rows);
-  return overallBrightRatio >= 0.55 && minColBrightRatio < 0.15;
+  return overallBrightRatio >= 0.45 && minColBrightRatio < 0.2;
 }
 
 /**
@@ -270,32 +270,52 @@ export function selectSettledNovelIndices(
   let sawTransitionSinceLastKept = true;
   let sawCardSwipeSinceLastKept = false;
 
-  // Group consecutive static-card dwell runs and emit the final index of each novel run.
+  // Group consecutive static-card dwell runs and emit a safe settled index of each novel run.
+  // When a dwell has >= 3 frames and the IV bars have already settled by runEnd - 1, prefer the
+  // interior frame (runEnd - 1) so Pass-2 mobile VFR seeking has a full step of static buffer
+  // before the outgoing swipe begins (preventing Pokémon-vs-IV desync).
   let runStart: BandSignature | null = null;
+  let runFirstIdx: number | null = null;
   let runEnd: number | null = null;
-  let runSig: BandSignature | null = null;
+  const bottomSettleLimit = settleThreshold * 1.15;
 
   const flushRun = () => {
-    if (runEnd === null || !runSig || kept.length >= maxFrames) {
+    if (runEnd === null || runFirstIdx === null || kept.length >= maxFrames) {
       runStart = null;
+      runFirstIdx = null;
       runEnd = null;
-      runSig = null;
       return;
     }
-    if (appraisalOnly && runSig.hasAppraisalCard === false) {
+
+    let chosenIdx = runEnd;
+    if (runEnd - runFirstIdx >= 2) {
+      const lastBotQuiet =
+        bandMad(signatures[runEnd - 1].bottom, signatures[runEnd].bottom) <= bottomSettleLimit;
+      const prevBotQuiet =
+        bandMad(signatures[runEnd - 2].bottom, signatures[runEnd - 1].bottom) <= bottomSettleLimit;
+      const prevTopQuieter =
+        bandMad(signatures[runEnd - 2].top, signatures[runEnd - 1].top) <
+        bandMad(signatures[runEnd - 1].top, signatures[runEnd].top) - 0.003;
+      if (lastBotQuiet || (prevBotQuiet && prevTopQuieter)) {
+        chosenIdx = runEnd - 1;
+      }
+    }
+
+    const chosenSig = signatures[chosenIdx];
+    if (appraisalOnly && (chosenSig.hasAppraisalCard === false || chosenSig.isMidSwipe)) {
       runStart = null;
+      runFirstIdx = null;
       runEnd = null;
-      runSig = null;
       return;
     }
-    const topDiff = lastKeptSig ? bandMad(lastKeptSig.top, runSig.top) : 1;
-    const diff = lastKeptSig ? signatureDifference(lastKeptSig, runSig) : 1;
+    const topDiff = lastKeptSig ? bandMad(lastKeptSig.top, chosenSig.top) : 1;
+    const diff = lastKeptSig ? signatureDifference(lastKeptSig, chosenSig) : 1;
     // If no card swipe occurred and the static name/HP strip is still the same Pokémon,
     // an earlier run was just the start of this dwell before IV bars finished filling —
     // upgrade the kept frame in place rather than emitting a duplicate.
     if (lastKeptSig && !sawCardSwipeSinceLastKept && topDiff < settleThreshold && kept.length > 0) {
-      kept[kept.length - 1] = runEnd;
-      lastKeptSig = runSig;
+      kept[kept.length - 1] = chosenIdx;
+      lastKeptSig = chosenSig;
       sawTransitionSinceLastKept = false;
     } else {
       const isNovel =
@@ -304,15 +324,15 @@ export function selectSettledNovelIndices(
         (sawTransitionSinceLastKept && diff >= minDiffAfterTransition) ||
         (sawCardSwipeSinceLastKept && diff >= 0.002);
       if (isNovel) {
-        kept.push(runEnd);
-        lastKeptSig = runSig;
+        kept.push(chosenIdx);
+        lastKeptSig = chosenSig;
         sawTransitionSinceLastKept = false;
         sawCardSwipeSinceLastKept = false;
       }
     }
     runStart = null;
+    runFirstIdx = null;
     runEnd = null;
-    runSig = null;
   };
 
   for (let i = 1; i < signatures.length; i++) {
@@ -329,8 +349,8 @@ export function selectSettledNovelIndices(
       sawTransitionSinceLastKept = true;
     }
 
-    const prevCardOk = !appraisalOnly || prev.hasAppraisalCard !== false;
-    const currCardOk = !appraisalOnly || curr.hasAppraisalCard !== false;
+    const prevCardOk = !appraisalOnly || (prev.hasAppraisalCard !== false && !prev.isMidSwipe);
+    const currCardOk = !appraisalOnly || (curr.hasAppraisalCard !== false && !curr.isMidSwipe);
     const sameDwell =
       prevCardOk &&
       currCardOk &&
@@ -338,9 +358,11 @@ export function selectSettledNovelIndices(
       driftFromStart <= settleThreshold * 1.5;
 
     if (sameDwell) {
-      if (!runStart) runStart = prev;
+      if (!runStart) {
+        runStart = prev;
+        runFirstIdx = i - 1;
+      }
       runEnd = i;
-      runSig = curr;
     } else {
       flushRun();
     }
@@ -536,12 +558,22 @@ async function seekVideoResilient(
 ): Promise<boolean> {
   const ok = await seekVideoOnce(video, timeSec, signal);
   if (ok) return true;
-  // Retry once with a tiny offset to recover from mobile H.264/VFR decoder stalls on a single frame.
-  const nudged = Math.min(Math.max(0, duration - 0.05), timeSec + 0.03);
+  // Retry once with a tiny backward offset (deeper into the settled dwell, away from outgoing swipes).
+  const nudged = Math.max(0, Math.min(Math.max(0, duration - 0.05), timeSec - 0.03));
   if (Math.abs(nudged - timeSec) >= 0.005) {
     return seekVideoOnce(video, nudged, signal);
   }
   return false;
+}
+
+export function isPass2SignatureAcceptable(
+  expectedSig: BandSignature,
+  actualSig: BandSignature,
+  appraisalOnly: boolean,
+): boolean {
+  if (actualSig.isMidSwipe) return false;
+  if (appraisalOnly && actualSig.hasAppraisalCard === false) return false;
+  return signatureDifference(expectedSig, actualSig) < 0.03;
 }
 
 async function waitForVideoFrameFlush(maxWaitMs = 34, signal?: AbortSignal): Promise<void> {
@@ -673,12 +705,15 @@ export async function extractVideoKeyframes(
       if (!seeked || video.readyState < 2) continue;
 
       await waitForVideoFrameFlush(34, signal);
-      analysisCtx.drawImage(video, 0, 0, analysisW, analysisH);
-      let actualSig = extractUiBandsFromRgba(
-        analysisCtx.getImageData(0, 0, analysisW, analysisH).data,
-        analysisW,
-        analysisH,
-      );
+      const readCurrentSig = () => {
+        analysisCtx.drawImage(video, 0, 0, analysisW, analysisH);
+        return extractUiBandsFromRgba(
+          analysisCtx.getImageData(0, 0, analysisW, analysisH).data,
+          analysisW,
+          analysisH,
+        );
+      };
+      let actualSig = readCurrentSig();
       if (
         lastCapturedSig &&
         signatureDifference(lastCapturedSig, expectedSig) >= 0.012 &&
@@ -686,14 +721,60 @@ export async function extractVideoKeyframes(
       ) {
         for (let retry = 0; retry < 2; retry++) {
           await waitForVideoFrameFlush(60, signal);
-          analysisCtx.drawImage(video, 0, 0, analysisW, analysisH);
-          actualSig = extractUiBandsFromRgba(
-            analysisCtx.getImageData(0, 0, analysisW, analysisH).data,
-            analysisW,
-            analysisH,
-          );
+          actualSig = readCurrentSig();
           if (signatureDifference(lastCapturedSig, actualSig) >= 0.002) break;
         }
+      }
+
+      // If VFR hardware seeking landed on a mid-swipe frame or drifted from Pass 1,
+      // step backward into the static dwell (away from outgoing swipes) to recover a clean frame.
+      let captureTime = timeSec;
+      if (!isPass2SignatureAcceptable(expectedSig, actualSig, appraisalOnly)) {
+        let bestTime = captureTime;
+        let bestSig = actualSig;
+        let bestDiff = signatureDifference(expectedSig, actualSig);
+        let currentSeekTime = captureTime;
+        for (const offsetSec of [-0.08, -0.16, 0.05]) {
+          const candidateTime = Math.max(
+            0,
+            Math.min(Math.max(0, duration - 0.05), timeSec + offsetSec),
+          );
+          if (Math.abs(candidateTime - currentSeekTime) < 0.01) continue;
+          const retrySeeked = await seekVideoResilient(video, candidateTime, duration, signal);
+          if (!retrySeeked || video.readyState < 2) continue;
+          await waitForVideoFrameFlush(34, signal);
+          currentSeekTime = candidateTime;
+          const candSig = readCurrentSig();
+          const candDiff = signatureDifference(expectedSig, candSig);
+          const candAcceptable = isPass2SignatureAcceptable(expectedSig, candSig, appraisalOnly);
+          const bestAcceptable = isPass2SignatureAcceptable(expectedSig, bestSig, appraisalOnly);
+          if (
+            (candAcceptable && !bestAcceptable) ||
+            (candAcceptable === bestAcceptable && !candSig.isMidSwipe && bestSig.isMidSwipe) ||
+            (candAcceptable === bestAcceptable && candDiff < bestDiff)
+          ) {
+            bestTime = candidateTime;
+            bestSig = candSig;
+            bestDiff = candDiff;
+            if (candAcceptable) break;
+          }
+        }
+        if (Math.abs(bestTime - currentSeekTime) >= 0.005) {
+          const finalSeeked = await seekVideoResilient(video, bestTime, duration, signal);
+          if (finalSeeked && video.readyState >= 2) {
+            await waitForVideoFrameFlush(34, signal);
+            actualSig = readCurrentSig();
+            captureTime = bestTime;
+          }
+        } else if (bestTime !== captureTime) {
+          actualSig = bestSig;
+          captureTime = bestTime;
+        }
+      }
+
+      // Never emit a mid-swipe frame with mismatched Pokémon & IVs when appraisal filter is enabled.
+      if (appraisalOnly && (actualSig.isMidSwipe || actualSig.hasAppraisalCard === false)) {
+        continue;
       }
       lastCapturedSig = actualSig;
 
@@ -701,7 +782,7 @@ export async function extractVideoKeyframes(
         canvasToJpegFrame(video, width, height, cropTopStatusBar, {
           sourceName: file.name,
           sourceKind: 'video',
-          timestampSec: timeSec,
+          timestampSec: captureTime,
         }),
       );
       onProgress?.({

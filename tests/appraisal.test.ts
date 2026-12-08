@@ -13,6 +13,7 @@ import {
   extractUiBandsFromRgba,
   hasAppraisalOverlayFromRgba,
   hasSplitCardSeamFromRgba,
+  isPass2SignatureAcceptable,
   selectSettledNovelIndices,
   signatureDifference,
   type BandSignature,
@@ -33,6 +34,8 @@ import { readIvBarsFromRgba } from '../src/lib/ivBarReader';
 import {
   isNonRetryableQuotaError,
   mergePixelIvReading,
+  sortScannedItemsForReview,
+  type ScannedItem,
 } from '../src/components/scanner/scannerHelpers';
 import {
   createWakeLockController,
@@ -287,6 +290,28 @@ describe('frameExtract helpers', () => {
     }
     const capped = selectSettledNovelIndices(many, 'more');
     expect(capped.length).toBe(500);
+
+    // On a 4-frame settled dwell (0: animating -> 1,2,3: settled -> 4: swipe), picks interior index 2
+    // (runEnd - 1) so Pass-2 mobile VFR seeking has a full static guard step before the outgoing swipe.
+    const bufferedDwell = [
+      sig(40, 20),
+      sig(40, 150),
+      sig(40, 150),
+      sig(40, 150),
+      sig(120, 150, { card: false, midSwipe: true }),
+    ];
+    expect(
+      selectSettledNovelIndices(bufferedDwell, 'balanced', 500, { appraisalOnly: true }),
+    ).toEqual([2]);
+
+    // Pass-2 validation rejects mid-swipe frames, missing appraisal cards, and drifted seeks
+    const expected = sig(40, 150);
+    expect(isPass2SignatureAcceptable(expected, sig(40, 150), true)).toBe(true);
+    expect(isPass2SignatureAcceptable(expected, sig(40, 150, { midSwipe: true }), true)).toBe(
+      false,
+    );
+    expect(isPass2SignatureAcceptable(expected, sig(40, 150, { card: false }), true)).toBe(false);
+    expect(isPass2SignatureAcceptable(expected, sig(180, 180), true)).toBe(false);
   });
 });
 
@@ -1446,5 +1471,71 @@ describe('deterministic IV bar pixel reader', () => {
     expect(mergePixelIvReading(geminiReading, null)).toEqual(geminiReading);
     const unreadable = { ...geminiReading, readable: false };
     expect(mergePixelIvReading(unreadable, pixelIvs)).toEqual(unreadable);
+
+    // sortScannedItemsForReview puts flagged items first while 'scan' preserves scan order
+    const makeReviewItem = (
+      id: string,
+      overrides: {
+        readable?: boolean;
+        status?: 'verified' | 'mismatch' | 'unverified';
+        isShiny?: boolean;
+        candidates?: number;
+      } = {},
+    ): ScannedItem => ({
+      frame: {
+        id,
+        sourceId: 's1',
+        sourceName: `${id}.jpg`,
+        sourceKind: 'image',
+        dataUrl: 'data:image/jpeg;base64,AA==',
+        mimeType: 'image/jpeg',
+        width: 400,
+        height: 800,
+        included: true,
+      },
+      reading: {
+        ...geminiReading,
+        id,
+        readable: overrides.readable ?? true,
+        isShiny: overrides.isShiny ?? false,
+        isTraded: false,
+        uncertainFields: [],
+      },
+      candidates: Array.from({ length: overrides.candidates ?? 1 }, () => byId.get('scizor')!),
+      selectedSpecies: byId.get('scizor')!,
+      appliedIvs: [12, 12, 12],
+      verification: {
+        status: overrides.status ?? 'verified',
+        inferredLevel: 20,
+        matchedLevels: [20],
+        cp: 1500,
+        hp: 100,
+        hpMatched: true,
+        reason: undefined,
+        suggestions: [],
+      },
+    });
+
+    const scanOrderItems = [
+      makeReviewItem('clean'),
+      makeReviewItem('shiny', { isShiny: true }),
+      makeReviewItem('forms', { candidates: 2 }),
+      makeReviewItem('unreadable', { readable: false }),
+      makeReviewItem('mismatch', { status: 'mismatch' }),
+    ];
+    expect(sortScannedItemsForReview(scanOrderItems, 'flagged').map((i) => i.frame.id)).toEqual([
+      'mismatch',
+      'unreadable',
+      'forms',
+      'shiny',
+      'clean',
+    ]);
+    expect(sortScannedItemsForReview(scanOrderItems, 'scan').map((i) => i.frame.id)).toEqual([
+      'clean',
+      'shiny',
+      'forms',
+      'unreadable',
+      'mismatch',
+    ]);
   });
 });

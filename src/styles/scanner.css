@@ -371,12 +371,25 @@
 .scan-mismatch-box .inline-warning {
   margin: 0;
 }
+.scan-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.scan-order-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .scan-queue {
   display: flex;
   gap: 7px;
   overflow-x: auto;
-  padding: 4px 0 2px;
-  border-top: 1px solid var(--line);
+  padding: 2px 0;
   -webkit-overflow-scrolling: touch;
 }
 .scan-queue-item {
