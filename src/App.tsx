@@ -11,8 +11,6 @@ import { PokemonPicture } from './components/PokemonPicture';
 import { IvInputPanel } from './components/IvInputPanel';
 import { SettingsPanels } from './components/SettingsPanels';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AppraisalScannerLauncher } from './components/scanner/AppraisalScannerLauncher';
-import type { ScannedApplyPayload } from './components/scanner/scannerHelpers';
 import { useServiceWorker } from './hooks/useServiceWorker';
 import { useCalculatorWorker } from './hooks/useCalculatorWorker';
 import { useLibraryEvaluator } from './hooks/useLibraryEvaluator';
@@ -180,28 +178,6 @@ export default function App({ data }: { data: Catalog }) {
     rememberRecent(p.id);
   }
 
-  function applyScan(payload: ScannedApplyPayload) {
-    const p = payload.species;
-    setSelectedId(p.id);
-    if (payload.ivs) {
-      setFields(payload.ivs.map(String));
-      setEdited(true);
-    }
-    setCurrentLevel(payload.currentLevel !== null ? String(payload.currentLevel) : '');
-    setSettings((s) => ({ ...s, gender: copyGender(p, payload.gender) }));
-    setFlags({
-      ...noFlags,
-      shiny: payload.flags.shiny,
-      costume: payload.flags.costume,
-      maxBattle: payload.flags.maxBattle,
-      xxl: payload.flags.xxl,
-      alreadyTraded: payload.flags.alreadyTraded,
-    });
-    setFilter('All');
-    setPage('assess');
-    rememberRecent(p.id);
-  }
-
   function save() {
     if (!ivs || !verdict || busy || !valid) return;
     saveEntryToLibrary({
@@ -321,14 +297,6 @@ export default function App({ data }: { data: Catalog }) {
                     <h2>Your Pokémon</h2>
                     <span className="section-hint">Start here</span>
                   </div>
-                  <ErrorBoundary title="Appraisal scanner unavailable.">
-                    <AppraisalScannerLauncher
-                      data={data}
-                      settings={settings}
-                      onApply={applyScan}
-                      onAddToLibrary={addToLibrary}
-                    />
-                  </ErrorBoundary>
                   <Selector
                     species={data.species}
                     byId={byId}

@@ -327,8 +327,3 @@ abbr {
   display: grid;
   place-items: center;
 }
-.scanner-loading {
-  padding: 12px 14px;
-  font-size: 13px;
-  color: #535f45;
-}

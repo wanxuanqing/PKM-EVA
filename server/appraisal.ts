@@ -28,6 +28,7 @@ const DEFAULT_GEMINI_TIMEOUT_MS = 22_000;
 const DEFAULT_TOTAL_SCAN_TIMEOUT_MS = 58_000;
 const MIN_REMAINING_MS_FOR_RETRY = 10_000;
 const DEFAULT_QUOTA_COOLDOWN_MS = 15 * 60_000;
+const DEFAULT_OVERLOAD_COOLDOWN_MS = 60_000;
 
 export const APPRAISAL_SYSTEM_INSTRUCTION = `You are a precision visual reader for Pokémon GO appraisal screenshots.
 Your ONLY job is to accurately read what is visible in each screenshot into structured JSON. Do NOT compute battle rankings or keep/transfer advice.
@@ -324,6 +325,7 @@ export async function runWithModelFallback<T>(
     minRemainingMsForRetry?: number;
     cooldowns?: Map<string, number>;
     cooldownMs?: number;
+    overloadCooldownMs?: number;
     now?: () => number;
   },
 ): Promise<{ result: T; modelUsed: string }> {
@@ -331,6 +333,7 @@ export async function runWithModelFallback<T>(
   const nowFn = options?.now ?? Date.now;
   const cooldowns = options?.cooldowns;
   const cooldownMs = options?.cooldownMs ?? DEFAULT_QUOTA_COOLDOWN_MS;
+  const overloadCooldownMs = options?.overloadCooldownMs ?? DEFAULT_OVERLOAD_COOLDOWN_MS;
   let candidateModels = uniqueModels;
 
   if (cooldowns && uniqueModels.length > 1) {
@@ -372,8 +375,16 @@ export async function runWithModelFallback<T>(
           throw err;
         }
 
-        if (cooldowns && cooldownMs > 0 && isDailyQuotaError(status, message, apiStatus)) {
-          cooldowns.set(modelId, nowFn() + cooldownMs);
+        if (cooldowns) {
+          if (cooldownMs > 0 && isDailyQuotaError(status, message, apiStatus)) {
+            cooldowns.set(modelId, nowFn() + cooldownMs);
+          } else if (
+            status === 503 &&
+            overloadCooldownMs > 0 &&
+            (!isLastModel || attempt >= retries)
+          ) {
+            cooldowns.set(modelId, nowFn() + overloadCooldownMs);
+          }
         }
 
         const hasBudget = (extraDelayMs = 0) =>

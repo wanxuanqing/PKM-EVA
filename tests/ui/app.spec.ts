@@ -953,118 +953,138 @@ test('Wild Area regional forms and Max debuts remain distinct in the app', async
   );
 });
 
-test('appraisal scanner previews frames, verifies CP, offers 1-tap IV fixes, and preserves general settings', async ({
+test('scanning lives exclusively on Saved, preserves settings, and resumes interrupted queues across tab switches and reloads', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const pointer = JSON.parse(await readFile(resolve('src/data/current.json'), 'utf8'));
   const catalog = JSON.parse(await readFile(resolve('public' + pointer.file), 'utf8')) as Catalog;
-  const mewtwo = catalog.species.find((p) => p.id === 'mewtwo')!;
-  const cpm40 = catalog.cpm[(40 - 1) * 2];
-  const atk = mewtwo.baseStats!.atk + 15;
-  const def = mewtwo.baseStats!.def + 14;
-  const hpBase = mewtwo.baseStats!.hp + 13;
-  const exactCp = Math.max(
-    10,
-    Math.floor((atk * Math.sqrt(def) * Math.sqrt(hpBase) * cpm40 * cpm40) / 10),
-  );
-  const exactHp = Math.max(10, Math.floor(hpBase * cpm40));
+  const duskull = catalog.species.find((p) => p.id === 'duskull')!;
+  const calcDusk = (a: number, d: number, h: number, level: number) => {
+    const m = catalog.cpm[(level - 1) * 2];
+    const cp = Math.max(
+      10,
+      Math.floor(
+        ((duskull.baseStats!.atk + a) *
+          Math.sqrt(duskull.baseStats!.def + d) *
+          Math.sqrt(duskull.baseStats!.hp + h) *
+          m *
+          m) /
+          10,
+      ),
+    );
+    const hp = Math.max(10, Math.floor((duskull.baseStats!.hp + h) * m));
+    return { cp, hp };
+  };
 
-  let scanAttempts = 0;
+  let batchCall = 0;
+  let globalIdx = 0;
   await page.route('**/api/scan-appraisal', async (route) => {
-    scanAttempts++;
-    if (scanAttempts === 1) {
+    batchCall++;
+    const req = route.request().postDataJSON() as { frames: { id: string }[] };
+    // Batch 1 (6 frames) succeeds; Batch 2 fails once; resumed Batch 3 succeeds!
+    if (batchCall === 2) {
       await route.fulfill({
-        status: 429,
-        headers: { 'Retry-After': '2' },
+        status: 500,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'Too many scan requests from this IP. Wait 2s.' }),
+        body: JSON.stringify({ error: 'This model is currently experiencing high demand.' }),
       });
       return;
     }
-    const req = route.request().postDataJSON() as { frames: { id: string }[] };
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        results: req.frames.map((frame, i) =>
-          i === 0
-            ? {
-                id: frame.id,
-                readable: true,
-                reason: null,
-                speciesName: 'Mewtwo',
-                formHints: [],
-                attackIv: 15,
-                defenseIv: 13,
-                hpIv: 13,
-                cp: exactCp,
-                hp: exactHp,
-                gender: 'unknown',
-                isShadow: false,
-                isShiny: true,
-                isCostume: false,
-                isTraded: false,
-                isMaxBattle: false,
-                confidence: 'medium',
-                uncertainFields: ['defenseIv'],
-              }
-            : {
-                id: frame.id,
-                readable: false,
-                reason: 'Mid-swipe frame without appraisal bars.',
-                speciesName: null,
-                formHints: [],
-                attackIv: null,
-                defenseIv: null,
-                hpIv: null,
-                cp: null,
-                hp: null,
-                gender: 'unknown',
-                isShadow: false,
-                isShiny: false,
-                isCostume: false,
-                isTraded: false,
-                isMaxBattle: false,
-                confidence: 'low',
-                uncertainFields: [],
-              },
-        ),
+        results: req.frames.map((frame) => {
+          const idx = ++globalIdx;
+          const stats = calcDusk(idx, 10, 12, 20);
+          return {
+            id: frame.id,
+            readable: true,
+            reason: null,
+            speciesName: 'Duskull',
+            formHints: [],
+            attackIv: idx,
+            defenseIv: 10,
+            hpIv: 12,
+            cp: stats.cp,
+            hp: stats.hp,
+            gender: 'unknown',
+            isShadow: false,
+            isShiny: false,
+            isCostume: false,
+            isTraded: false,
+            isMaxBattle: false,
+            isXxl: false,
+            confidence: 'high',
+            uncertainFields: [],
+          };
+        }),
       }),
     });
   });
 
   await page.goto('/');
   await stable(page);
-  // Set a custom general setting first to ensure scanning never overwrites general settings.
+  // Assess tab no longer embeds the scanner; custom general settings stay untouched by scans.
+  await expect(page.getByText('Scan screenshot or recording')).toHaveCount(0);
   await page.getByText('Level & comparison settings', { exact: true }).click();
   await page.getByLabel('Maximum level', { exact: true }).fill('40');
   await stable(page);
 
-  await page.getByText('Scan screenshot or recording', { exact: true }).click();
+  await page.getByRole('button', { name: /Saved/ }).click();
   const samplePng = await readFile(resolve('public/icon-192.png'));
-  await page.locator('input[type="file"]').setInputFiles([
-    { name: 'mewtwo-appraisal.png', mimeType: 'image/png', buffer: samplePng },
-    { name: 'blurry-swipe.png', mimeType: 'image/png', buffer: samplePng },
-  ]);
+  await page.locator('.library-import-box input[type="file"]').setInputFiles(
+    Array.from({ length: 7 }, (_, i) => ({
+      name: `frame-${i + 1}.png`,
+      mimeType: 'image/png',
+      buffer: samplePng,
+    })),
+  );
 
-  await expect(page.getByText('Frame preview (2 of 2 selected)', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Crop top 4% OS status bar', { exact: false })).toBeChecked();
-  await page.getByRole('button', { name: 'Scan 2 frames with Gemini', exact: true }).click();
+  await expect(page.getByText('Frame preview (7 of 7 selected)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Scan & add 7 frames to Library', exact: true }).click();
 
-  const review = page.getByRole('region', { name: 'Appraisal scan review', exact: true });
-  await expect(review).toBeVisible();
-  await expect(review).toContainText('CP mismatch — check IVs');
+  // First 6 frames saved immediately; 7th frame remains queued after batch 2 failure
+  await expect(page.locator('.saved-card')).toHaveCount(6);
+  await expect(page.getByRole('alert')).toContainText('high demand');
+  await expect(
+    page.getByRole('button', { name: 'Resume scan (1 frame remaining)', exact: true }),
+  ).toBeVisible();
+
+  // Switch tabs and reload the browser: remaining frame #7 survives in IndexedDB!
+  await page.getByRole('button', { name: 'Assess', exact: true }).click();
+  await page.getByText('Level & comparison settings', { exact: true }).click();
   await expect(page.getByLabel('Maximum level', { exact: true })).toHaveValue('40');
+  await page.reload();
+  await page.getByRole('button', { name: /Saved/ }).click();
 
-  // Tap the top CP-valid 15/14/13 suggestion chip to verify CP & auto-infer level 40.
-  await review.getByRole('button', { name: /15\/14\/13 · Lv 40/ }).click();
-  await stable(page);
-  await expect(review).toContainText(`CP ${exactCp.toLocaleString()} verified · Lv 40`);
-  await expect(page.getByLabel('Defense', { exact: true })).toHaveValue('14');
-  await expect(page.getByLabel('Current level', { exact: true })).toHaveValue('40');
+  await expect(page.locator('.saved-card')).toHaveCount(6);
+  await expect(page.getByText('Restored 1 unscanned frame', { exact: false })).toBeVisible();
+  await expect(page.locator('.scanner-thumb-tag')).toContainText('#7');
+
+  // Resume finishes the remaining frame and clears the persisted scanQueue
+  await page.getByRole('button', { name: 'Resume scan (1 frame remaining)', exact: true }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(7);
+  await expect(page.locator('.scanner-thumb')).toHaveCount(0);
+
+  const remainingQueue = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('pkm-eva-calculations', 3);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const rec = await new Promise<{ value?: unknown } | undefined>((resolve, reject) => {
+      const req = db.transaction('library').objectStore('library').get('scanQueue');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rec?.value ?? null;
+  });
+  expect(remainingQueue).toBeNull();
+
   await noOverflow(page);
-
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(a11y.violations).toEqual([]);
 });

@@ -159,3 +159,33 @@ export function saveSavedLibrary<T>(entries: T[]): Promise<boolean> {
   libraryWriteChain = next;
   return next;
 }
+
+let scanQueueWriteChain: Promise<boolean> = Promise.resolve(true);
+
+export async function loadScanQueue<T>(): Promise<T[] | null> {
+  const stored = await readStore<unknown>('library', 'scanQueue');
+  return Array.isArray(stored) ? (stored as T[]) : null;
+}
+
+export function saveScanQueue<T>(frames: T[]): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    const database = await db();
+    if (!database) return false;
+    return new Promise<boolean>((resolve) => {
+      try {
+        const tx = database.transaction('library', 'readwrite');
+        const store = tx.objectStore('library');
+        if (frames.length === 0) store.delete('scanQueue');
+        else store.put({ key: 'scanQueue', value: frames, date: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  };
+  const next = scanQueueWriteChain.catch(() => true).then(run);
+  scanQueueWriteChain = next;
+  return next;
+}

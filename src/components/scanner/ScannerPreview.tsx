@@ -4,9 +4,11 @@ import { formatTimestamp, type PreviewFrame } from './scannerHelpers';
 
 export function ScannerPreview({
   id,
-  mode,
   frames,
   includedCount,
+  canReextract,
+  hasVideoSources,
+  isResume,
   cropStatusBar,
   appraisalOnly,
   sensitivity,
@@ -22,9 +24,11 @@ export function ScannerPreview({
   onStopScan,
 }: {
   id: string;
-  mode: 'assess' | 'library';
   frames: PreviewFrame[];
   includedCount: number;
+  canReextract: boolean;
+  hasVideoSources: boolean;
+  isResume: boolean;
   cropStatusBar: boolean;
   appraisalOnly: boolean;
   sensitivity: VideoSensitivity;
@@ -47,63 +51,69 @@ export function ScannerPreview({
         </strong>
       </div>
 
-      <div className="scanner-options">
-        <label className="check-row scanner-crop-toggle">
-          <input
-            type="checkbox"
-            checked={cropStatusBar}
-            disabled={extracting || scanning}
-            onChange={(e) => onCropToggle(e.target.checked)}
-          />
-          <span>
-            Crop top 4% OS status bar
-            <small>Hides clock, battery & notifications before upload.</small>
-          </span>
-        </label>
+      {canReextract && (
+        <div className="scanner-options">
+          <label className="check-row scanner-crop-toggle">
+            <input
+              type="checkbox"
+              checked={cropStatusBar}
+              disabled={extracting || scanning}
+              onChange={(e) => onCropToggle(e.target.checked)}
+            />
+            <span>
+              Crop top 4% OS status bar
+              <small>Hides clock, battery &amp; notifications before upload.</small>
+            </span>
+          </label>
 
-        <label className="check-row scanner-crop-toggle">
-          <input
-            type="checkbox"
-            checked={appraisalOnly}
-            disabled={extracting || scanning}
-            onChange={(e) => onAppraisalOnlyToggle(e.target.checked)}
-          />
-          <span>
-            Skip non-appraisal video frames
-            <small>Filters out storage grids & swipes before sending to Gemini.</small>
-          </span>
-        </label>
+          {hasVideoSources && (
+            <>
+              <label className="check-row scanner-crop-toggle">
+                <input
+                  type="checkbox"
+                  checked={appraisalOnly}
+                  disabled={extracting || scanning}
+                  onChange={(e) => onAppraisalOnlyToggle(e.target.checked)}
+                />
+                <span>
+                  Skip non-appraisal video frames
+                  <small>Filters out storage grids &amp; swipes before sending to Gemini.</small>
+                </span>
+              </label>
 
-        <div className="scanner-density">
-          <span className="scanner-density-label" id={`${id}-density-label`}>
-            Video frame density
-          </span>
-          <div
-            className="scanner-density-group"
-            role="group"
-            aria-labelledby={`${id}-density-label`}
-          >
-            {(
-              [
-                ['fewer', 'Fewer'],
-                ['balanced', 'Balanced'],
-                ['more', 'More'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={sensitivity === value}
-                className={sensitivity === value ? 'active' : ''}
-                disabled={extracting || scanning}
-                onClick={() => onSensitivityChange(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+              <div className="scanner-density">
+                <span className="scanner-density-label" id={`${id}-density-label`}>
+                  Video frame density
+                </span>
+                <div
+                  className="scanner-density-group"
+                  role="group"
+                  aria-labelledby={`${id}-density-label`}
+                >
+                  {(
+                    [
+                      ['fewer', 'Fewer'],
+                      ['balanced', 'Balanced'],
+                      ['more', 'More'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={sensitivity === value}
+                      className={sensitivity === value ? 'active' : ''}
+                      disabled={extracting || scanning}
+                      onClick={() => onSensitivityChange(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      )}
 
       <div className="scanner-thumb-grid">
         {frames.map((frame, index) => (
@@ -148,8 +158,8 @@ export function ScannerPreview({
       <p className="scanner-privacy-note">
         <Icon name="shield" size={14} />
         <span>
-          Opt-in scan: raw screen recordings never leave your device. Only the checked JPEG frames
-          above are sent to Gemini to read visible text and IV bars. No login or storage.
+          Opt-in scan: raw videos stay on your device; only checked JPEG frames are sent to Gemini
+          and cleared once scanned.
         </span>
       </p>
 
@@ -162,9 +172,9 @@ export function ScannerPreview({
         >
           {scanning && scanProgress
             ? `Scanning ${scanProgress.done} / ${scanProgress.total}…`
-            : mode === 'library'
-              ? `Scan & add ${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} to Library`
-              : `Scan ${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} with Gemini`}
+            : isResume
+              ? `Resume scan (${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} remaining)`
+              : `Scan & add ${includedCount} ${includedCount === 1 ? 'frame' : 'frames'} to Library`}
         </button>
         {scanning && (
           <button type="button" className="scanner-clear-btn" onClick={onStopScan}>

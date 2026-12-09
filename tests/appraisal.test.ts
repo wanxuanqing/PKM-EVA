@@ -36,10 +36,10 @@ import {
 import { createWorkerHandler } from '../worker';
 import { readIvBarsFromRgba } from '../src/lib/ivBarReader';
 import {
+  computeChunkRetryDelaySec,
   isNonRetryableQuotaError,
   mergePixelIvReading,
-  scannedItemFlagPriority,
-  sortScannedItemsForReview,
+  sanitizeScanQueue,
   toLibraryEntry,
   type ScannedItem,
 } from '../src/components/scanner/scannerHelpers';
@@ -1234,6 +1234,70 @@ describe('server /api/scan-appraisal endpoint', () => {
     );
     expect(afterMidnight).toEqual({ result: 'ok-after-reset', modelUsed: 'gemini-4-hydrogen' });
     expect(allCooledCalls).toEqual(['gemini-4-hydrogen']);
+
+    // HTTP 503 high demand puts the overloaded model on a short 60s cooldown so subsequent batches skip it
+    const overloadCooldowns = new Map<string, number>();
+    let overloadNow = 5_000_000;
+    const overloadBatch1: string[] = [];
+    const overloadRes1 = await runWithModelFallback(
+      models,
+      async (model) => {
+        overloadBatch1.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          const err = new Error('This model is currently experiencing high demand.') as Error & {
+            status?: number;
+          };
+          err.status = 503;
+          throw err;
+        }
+        return 'ok-backup-503';
+      },
+      {
+        delayMs: 0,
+        cooldowns: overloadCooldowns,
+        overloadCooldownMs: 60_000,
+        now: () => overloadNow,
+      },
+    );
+    expect(overloadRes1).toEqual({ result: 'ok-backup-503', modelUsed: 'gemini-3.8-flash' });
+    expect(overloadBatch1).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+
+    // Next batch 15s later skips overloaded primary directly
+    overloadNow += 15_000;
+    const overloadBatch2: string[] = [];
+    const overloadRes2 = await runWithModelFallback(
+      models,
+      async (model) => {
+        overloadBatch2.push(model);
+        return 'ok-backup-direct';
+      },
+      {
+        delayMs: 0,
+        cooldowns: overloadCooldowns,
+        overloadCooldownMs: 60_000,
+        now: () => overloadNow,
+      },
+    );
+    expect(overloadRes2).toEqual({ result: 'ok-backup-direct', modelUsed: 'gemini-3.8-flash' });
+    expect(overloadBatch2).toEqual(['gemini-3.8-flash']);
+
+    // After 60s overload cooldown expires, primary is tried again
+    overloadNow += 60_000;
+    const overloadBatch3: string[] = [];
+    await runWithModelFallback(
+      models,
+      async (model) => {
+        overloadBatch3.push(model);
+        return 'ok-primary-back';
+      },
+      {
+        delayMs: 0,
+        cooldowns: overloadCooldowns,
+        overloadCooldownMs: 60_000,
+        now: () => overloadNow,
+      },
+    );
+    expect(overloadBatch3).toEqual(['gemini-4-hydrogen']);
   });
 });
 
@@ -1478,71 +1542,32 @@ describe('deterministic IV bar pixel reader', () => {
     const unreadable = { ...geminiReading, readable: false };
     expect(mergePixelIvReading(unreadable, pixelIvs)).toEqual(unreadable);
 
-    // sortScannedItemsForReview puts flagged items first while 'scan' preserves scan order
-    const makeReviewItem = (
-      id: string,
-      overrides: {
-        readable?: boolean;
-        status?: 'verified' | 'mismatch' | 'unverified';
-        isShiny?: boolean;
-        uncertainFields?: string[];
-      } = {},
-    ): ScannedItem => ({
-      frame: {
-        id,
+    // Transient 503/504 backoff scales across 4 retries (4s -> 8s -> 15s -> 25s) while 429 respects Retry-After
+    expect([0, 1, 2, 3].map((a) => computeChunkRetryDelaySec(503, a))).toEqual([4, 8, 15, 25]);
+    expect(computeChunkRetryDelaySec(429, 0, 12)).toBe(12);
+    expect(computeChunkRetryDelaySec(429, 0, 60)).toBe(30);
+    expect(computeChunkRetryDelaySec(429, 1, null)).toBe(8);
+
+    // sanitizeScanQueue keeps valid persisted frames and drops corrupt entries
+    const sanitized = sanitizeScanQueue([
+      {
+        id: 'f1',
         sourceId: 's1',
-        sourceName: `${id}.jpg`,
-        sourceKind: 'image',
-        dataUrl: 'data:image/jpeg;base64,AA==',
+        sourceName: 'vid.mp4',
+        sourceKind: 'video',
+        frameNumber: 7,
+        timestampSec: 12.5,
+        dataUrl: 'data:image/jpeg;base64,AAAA',
         mimeType: 'image/jpeg',
         width: 400,
         height: 800,
         included: true,
       },
-      reading: {
-        ...geminiReading,
-        id,
-        readable: overrides.readable ?? true,
-        isShiny: overrides.isShiny ?? false,
-        isTraded: false,
-        uncertainFields: overrides.uncertainFields ?? [],
-      },
-      candidates: [byId.get('scizor')!],
-      selectedSpecies: byId.get('scizor')!,
-      appliedIvs: [12, 12, 12],
-      verification: {
-        status: overrides.status ?? 'verified',
-        inferredLevel: 20,
-        matchedLevels: [20],
-        cp: 1500,
-        hp: 100,
-        hpMatched: true,
-        reason: undefined,
-        suggestions: [],
-      },
-    });
-
-    const scanOrderItems = [
-      makeReviewItem('clean'),
-      makeReviewItem('shiny', { isShiny: true }),
-      makeReviewItem('forms', { uncertainFields: ['form'] }),
-      makeReviewItem('unreadable', { readable: false }),
-      makeReviewItem('mismatch', { status: 'mismatch' }),
-    ];
-    expect(sortScannedItemsForReview(scanOrderItems, 'flagged').map((i) => i.frame.id)).toEqual([
-      'mismatch',
-      'unreadable',
-      'forms',
-      'shiny',
-      'clean',
+      { id: '', sourceId: 's1', dataUrl: 'bad' },
+      null,
     ]);
-    expect(sortScannedItemsForReview(scanOrderItems, 'scan').map((i) => i.frame.id)).toEqual([
-      'clean',
-      'shiny',
-      'forms',
-      'unreadable',
-      'mismatch',
-    ]);
+    expect(sanitized).toHaveLength(1);
+    expect(sanitized[0].frameNumber).toBe(7);
   });
 
   it('auto-corrects mislabeled forms (Kyurem, Palkia, Giratina), evolved pre-evolution nicknames, and flags covered CP while keeping pixel IVs', () => {
@@ -1730,12 +1755,12 @@ describe('deterministic IV bar pixel reader', () => {
     expect(evolvedCoveredCp.candidates.map((c) => c.id)).toContain('duskull');
   });
 
-  it('maps isXxl into library entries and prioritizes XXL frames as special flags in scan review', () => {
+  it('maps isXxl and frameNumber into library entries', () => {
     const duskull = byId.get('duskull')!;
     const stats = statsAt(duskull.baseStats!, [10, 10, 10], 20, data.cpm);
-    const makeItem = (id: string, isXxl: boolean): ScannedItem => ({
+    const xxl: ScannedItem = {
       frame: {
-        id,
+        id: 'xxl',
         dataUrl: 'data:image/jpeg;base64,AAAA',
         mimeType: 'image/jpeg',
         width: 100,
@@ -1743,11 +1768,11 @@ describe('deterministic IV bar pixel reader', () => {
         sourceName: 'test.png',
         sourceKind: 'image',
         sourceId: 'src-1',
-        frameNumber: id === 'xxl' ? 4 : 1,
+        frameNumber: 4,
         included: true,
       },
       reading: {
-        id,
+        id: 'xxl',
         readable: true,
         reason: null,
         speciesName: 'Duskull',
@@ -1763,7 +1788,7 @@ describe('deterministic IV bar pixel reader', () => {
         isCostume: false,
         isTraded: false,
         isMaxBattle: false,
-        isXxl,
+        isXxl: true,
         confidence: 'high',
         uncertainFields: [],
       },
@@ -1771,16 +1796,7 @@ describe('deterministic IV bar pixel reader', () => {
       selectedSpecies: duskull,
       appliedIvs: [10, 10, 10],
       verification: verifyAppraisalStats(duskull, [10, 10, 10], stats.cp, stats.hp, data.cpm),
-    });
-
-    const plain = makeItem('plain', false);
-    const xxl = makeItem('xxl', true);
-    expect(scannedItemFlagPriority(plain)).toBe(4);
-    expect(scannedItemFlagPriority(xxl)).toBe(3);
-    expect(sortScannedItemsForReview([plain, xxl], 'flagged').map((i) => i.frame.id)).toEqual([
-      'xxl',
-      'plain',
-    ]);
+    };
 
     const libEntry = toLibraryEntry(
       xxl,
