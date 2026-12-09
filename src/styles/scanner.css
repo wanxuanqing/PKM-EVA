@@ -243,49 +243,7 @@
   background: #13332b;
 }
 
-/* Compact Scan Review Card */
-.scan-review-card {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.scan-review-top {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  min-width: 0;
-}
-.scan-review-thumb {
-  width: 58px;
-  height: 92px;
-  object-fit: cover;
-  border-radius: 7px;
-  border: 1px solid var(--line);
-  flex-shrink: 0;
-  background: #e9ede4;
-}
-.scan-review-summary {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.scan-review-summary h3 {
-  font-size: 16px;
-  color: var(--green);
-  overflow-wrap: anywhere;
-}
-.scan-review-ivs {
-  font-size: 13px;
-  color: #25352f;
-}
+/* Shared Scan & Library Badges / Suggestion Chips */
 .scan-badges {
   display: flex;
   flex-wrap: wrap;
@@ -309,10 +267,6 @@
   background: #f7f2e7;
   color: #71562a;
 }
-.scan-badge.neutral {
-  background: #edf0e7;
-  color: var(--muted);
-}
 .scan-flag {
   padding: 3px 7px;
   border-radius: 999px;
@@ -321,17 +275,6 @@
   color: var(--green);
   font-size: 11px;
   font-weight: 600;
-}
-.scan-forms,
-.scan-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.scan-sublabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
 }
 .scan-chip-row {
   display: flex;
@@ -371,85 +314,6 @@
 .scan-mismatch-box .inline-warning {
   margin: 0;
 }
-.scan-queue-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.scan-order-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.scan-queue {
-  display: flex;
-  gap: 7px;
-  overflow-x: auto;
-  padding: 2px 0;
-  -webkit-overflow-scrolling: touch;
-}
-.scan-queue-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 0 0 auto;
-  padding: 5px 9px 5px 5px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: #f7f8f2;
-  color: #25352f;
-  text-align: left;
-  min-height: 46px;
-}
-.scan-queue-item.active {
-  border-color: var(--green);
-  background: #e9f2ea;
-}
-.scan-queue-item img {
-  width: 28px;
-  height: 38px;
-  object-fit: cover;
-  border-radius: 5px;
-  flex-shrink: 0;
-}
-.scan-queue-item > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 11px;
-  line-height: 1.2;
-}
-.scan-queue-item b {
-  font-size: 12px;
-  color: var(--green);
-  white-space: nowrap;
-}
-.scan-queue-item small {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-}
-.scan-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  display: inline-block;
-}
-.scan-dot.verified {
-  background: #246650;
-}
-.scan-dot.mismatch {
-  background: #b0741f;
-}
-.scan-dot.unreadable,
-.scan-dot.neutral {
-  background: #7f8a7a;
-}
 .scanner-status-note {
   display: flex;
   align-items: center;
@@ -459,7 +323,4 @@
   background: #e3f0e5;
   padding: 8px 10px;
   border-radius: 8px;
-}
-.scan-library-cta {
-  padding-top: 2px;
 }

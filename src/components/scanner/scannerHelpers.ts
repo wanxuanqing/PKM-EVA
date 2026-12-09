@@ -1,24 +1,13 @@
 import type { CollectionFlags, IVs, Settings, Species } from '../../types';
 import type { AppraisalReading } from '../../lib/appraisalTypes';
-import type { VerificationResult } from '../../lib/appraisalVerify';
-import type { ExtractedFrame } from '../../lib/frameExtract';
+import {
+  resolveAppraisalSpeciesAndVerify,
+  type VerificationResult,
+} from '../../lib/appraisalVerify';
+import { MAX_VIDEO_FRAMES, type ExtractedFrame } from '../../lib/frameExtract';
 import type { IvBarReading } from '../../lib/ivBarReader';
 import type { LibraryEntry } from '../../lib/library';
 import { copyGender } from '../../lib/assessment';
-
-export type ScannedApplyPayload = {
-  species: Species;
-  ivs: IVs | null;
-  currentLevel: number | null;
-  gender: 'male' | 'female' | 'unknown';
-  flags: {
-    shiny: boolean;
-    costume: boolean;
-    maxBattle: boolean;
-    xxl: boolean;
-    alreadyTraded: boolean;
-  };
-};
 
 export type QueuedSource = {
   sourceId: string;
@@ -39,6 +28,24 @@ export type ScannedItem = {
   appliedIvs: IVs | null;
   verification: VerificationResult;
 };
+
+export const MAX_CHUNK_RETRIES = 4;
+export const TRANSIENT_RETRY_DELAYS_SEC = [4, 8, 15, 25] as const;
+
+export function computeChunkRetryDelaySec(
+  status: number,
+  attempt: number,
+  retryAfterSec: number | null = null,
+): number {
+  const step =
+    TRANSIENT_RETRY_DELAYS_SEC[
+      Math.max(0, Math.min(attempt, TRANSIENT_RETRY_DELAYS_SEC.length - 1))
+    ];
+  if (status === 429) {
+    return Math.min(30, Math.max(2, retryAfterSec ?? step));
+  }
+  return step;
+}
 
 export function formatTimestamp(sec: number): string {
   const mins = Math.floor(sec / 60);
@@ -70,50 +77,6 @@ export function mergePixelIvReading(
     hpIv: pixelIvs.ivs[2],
     uncertainFields: [...nonIvUncertain, ...pixelIvs.uncertainFields],
   };
-}
-
-export type ScanReviewOrder = 'flagged' | 'scan';
-
-/**
- * Priority rank for reviewing scanned frames after Gemini finishes:
- * 0 = CP mismatch, 1 = unreadable frame, 2 = uncertain CP / ambiguous form / uncertain IV / unverified CP,
- * 3 = special flags (Shadow/Shiny/Costume/Max/Traded/4* /0*), 4 = clean verified frame.
- */
-export function scannedItemFlagPriority(item: ScannedItem): number {
-  if (item.reading.readable && item.verification.status === 'mismatch') return 0;
-  if (!item.reading.readable) return 1;
-  if (
-    item.verification.cpUncertain ||
-    item.reading.uncertainFields.length > 0 ||
-    item.verification.status === 'unverified'
-  ) {
-    return 2;
-  }
-  const ivSum = item.appliedIvs ? item.appliedIvs[0] + item.appliedIvs[1] + item.appliedIvs[2] : -1;
-  if (
-    item.reading.isShadow ||
-    item.reading.isShiny ||
-    item.reading.isCostume ||
-    item.reading.isMaxBattle ||
-    item.reading.isXxl ||
-    item.reading.isTraded ||
-    ivSum === 45 ||
-    ivSum === 0
-  ) {
-    return 3;
-  }
-  return 4;
-}
-
-export function sortScannedItemsForReview(
-  items: ScannedItem[],
-  order: ScanReviewOrder,
-): ScannedItem[] {
-  if (order === 'scan' || items.length <= 1) return items;
-  return items
-    .map((item, idx) => ({ item, idx, priority: scannedItemFlagPriority(item) }))
-    .sort((a, b) => a.priority - b.priority || a.idx - b.idx)
-    .map((x) => x.item);
 }
 
 export function isVideoFile(file: File): boolean {
@@ -152,6 +115,63 @@ export function makeSourceId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `src-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function sanitizeScanQueue(raw: unknown): PreviewFrame[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is PreviewFrame => {
+      if (!item || typeof item !== 'object') return false;
+      const f = item as Partial<PreviewFrame>;
+      return (
+        typeof f.id === 'string' &&
+        f.id.length > 0 &&
+        typeof f.sourceId === 'string' &&
+        typeof f.sourceName === 'string' &&
+        (f.sourceKind === 'image' || f.sourceKind === 'video') &&
+        typeof f.dataUrl === 'string' &&
+        f.dataUrl.startsWith('data:image/') &&
+        f.mimeType === 'image/jpeg' &&
+        typeof f.width === 'number' &&
+        f.width > 0 &&
+        typeof f.height === 'number' &&
+        f.height > 0 &&
+        typeof f.included === 'boolean'
+      );
+    })
+    .slice(0, MAX_VIDEO_FRAMES);
+}
+
+export function buildLibraryEntryFromReading(
+  frame: PreviewFrame,
+  rawReading: AppraisalReading,
+  speciesList: Species[],
+  cpm: readonly number[],
+  baseSettings: Settings,
+  catalogVersion: string,
+): LibraryEntry | null {
+  const mergedReading = mergePixelIvReading(rawReading, frame.pixelIvs);
+  if (!mergedReading.readable) return null;
+  const ivs = readingIvs(mergedReading);
+  if (!ivs) return null;
+  const resolved = resolveAppraisalSpeciesAndVerify(speciesList, mergedReading, ivs, cpm, {
+    ivSource: frame.pixelIvs ? 'pixel' : 'gemini',
+  });
+  return toLibraryEntry(
+    {
+      frame,
+      reading: {
+        ...mergedReading,
+        uncertainFields: [...mergedReading.uncertainFields, ...resolved.addedUncertainFields],
+      },
+      candidates: resolved.candidates,
+      selectedSpecies: resolved.selectedSpecies,
+      appliedIvs: ivs,
+      verification: resolved.verification,
+    },
+    baseSettings,
+    catalogVersion,
+  );
 }
 
 export function toLibraryEntry(

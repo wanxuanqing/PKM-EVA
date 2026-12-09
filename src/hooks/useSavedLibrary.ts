@@ -42,6 +42,27 @@ function loadBackupMeta(): LibraryBackupMeta {
   };
 }
 
+function dedupeIncomingEntries(
+  incoming: LibraryEntry[],
+  existing: LibraryEntry[] = [],
+): { unique: LibraryEntry[]; skippedDuplicates: number } {
+  const existingKeys = new Set(existing.map((e) => entryDedupeKey(e)));
+  const existingIds = new Set(existing.map((e) => e.id));
+  const unique: LibraryEntry[] = [];
+  let skippedDuplicates = 0;
+  for (const entry of incoming) {
+    const key = entryDedupeKey(entry);
+    if (existingIds.has(entry.id) || existingKeys.has(key)) {
+      skippedDuplicates++;
+      continue;
+    }
+    existingIds.add(entry.id);
+    existingKeys.add(key);
+    unique.push(entry);
+  }
+  return { unique, skippedDuplicates };
+}
+
 export function useSavedLibrary(onNotify: (message: string) => void) {
   const [initial] = useState<{ entries: LibraryEntry[]; hadLegacy: boolean }>(() => {
     const legacy = loadLocal<unknown>('saved', null);
@@ -146,20 +167,7 @@ export function useSavedLibrary(onNotify: (message: string) => void) {
       options?: { silent?: boolean },
     ): { added: number; skippedDuplicates: number } => {
       const current = savedRef.current;
-      const existingKeys = new Set(current.map((e) => entryDedupeKey(e)));
-      const existingIds = new Set(current.map((e) => e.id));
-      const unique: LibraryEntry[] = [];
-      let skippedDuplicates = 0;
-      for (const entry of incoming) {
-        const key = entryDedupeKey(entry);
-        if (existingIds.has(entry.id) || existingKeys.has(key)) {
-          skippedDuplicates++;
-          continue;
-        }
-        existingIds.add(entry.id);
-        existingKeys.add(key);
-        unique.push(entry);
-      }
+      const { unique, skippedDuplicates } = dedupeIncomingEntries(incoming, current);
       if (!unique.length) {
         if (!options?.silent && skippedDuplicates) {
           onNotify('All scanned Pokémon are already in your library.');
@@ -190,20 +198,7 @@ export function useSavedLibrary(onNotify: (message: string) => void) {
     ): { added: number; skippedDuplicates: number; total: number } => {
       const current = savedRef.current;
       if (mode === 'replace') {
-        const seenIds = new Set<string>();
-        const seenKeys = new Set<string>();
-        const clean: LibraryEntry[] = [];
-        let skippedDuplicates = 0;
-        for (const entry of incoming) {
-          const key = entryDedupeKey(entry);
-          if (seenIds.has(entry.id) || seenKeys.has(key)) {
-            skippedDuplicates++;
-            continue;
-          }
-          seenIds.add(entry.id);
-          seenKeys.add(key);
-          clean.push(entry);
-        }
+        const { unique: clean, skippedDuplicates } = dedupeIncomingEntries(incoming);
         const next = clean.slice(0, MAX_LIBRARY_ENTRIES);
         if (current.length) {
           setUndoState({
@@ -223,20 +218,7 @@ export function useSavedLibrary(onNotify: (message: string) => void) {
       }
 
       const wasEmpty = current.length === 0;
-      const existingKeys = new Set(current.map((e) => entryDedupeKey(e)));
-      const existingIds = new Set(current.map((e) => e.id));
-      const unique: LibraryEntry[] = [];
-      let skippedDuplicates = 0;
-      for (const entry of incoming) {
-        const key = entryDedupeKey(entry);
-        if (existingIds.has(entry.id) || existingKeys.has(key)) {
-          skippedDuplicates++;
-          continue;
-        }
-        existingIds.add(entry.id);
-        existingKeys.add(key);
-        unique.push(entry);
-      }
+      const { unique, skippedDuplicates } = dedupeIncomingEntries(incoming, current);
       if (!unique.length) {
         return { added: 0, skippedDuplicates, total: current.length };
       }

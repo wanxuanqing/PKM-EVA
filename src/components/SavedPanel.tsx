@@ -20,8 +20,6 @@ import { AppraisalScanner } from './AppraisalScanner';
 import { Icon } from './Icon';
 import { LibraryCard, type LibraryEntryFixPatch } from './library/LibraryCard';
 
-export type Saved = LibraryEntry;
-
 type FilterTab = 'All' | 'Keep' | 'NeedsFix' | 'Trade' | 'Review' | 'Transfer' | 'Outranked';
 
 const LIBRARY_SORT_STORAGE_KEY = 'pkm-eva:library-sort';
@@ -432,15 +430,14 @@ export function SavedPanel({
       <span className="eyebrow">YOUR POKÉMON LIBRARY</span>
       <h1>Worth a second look.</h1>
       <p className="intro">
-        One local library for saved assessments and scanned box sweeps. Everything recalculates
-        against the current snapshot and stays on this device.
+        Saved assessments and scanned catches — recalculated locally against the current snapshot.
       </p>
 
       <div className="library-import-box">
         <AppraisalScanner
           data={data}
           settings={settings}
-          mode="library"
+          defaultOpen={saved.length === 0}
           onAddToLibrary={onAddToLibrary}
         />
       </div>
