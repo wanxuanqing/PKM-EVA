@@ -15,6 +15,7 @@ export type ScannedApplyPayload = {
     shiny: boolean;
     costume: boolean;
     maxBattle: boolean;
+    xxl: boolean;
     alreadyTraded: boolean;
   };
 };
@@ -27,6 +28,7 @@ export type QueuedSource = {
 
 export type PreviewFrame = ExtractedFrame & {
   sourceId: string;
+  frameNumber?: number;
 };
 
 export type ScannedItem = {
@@ -93,6 +95,7 @@ export function scannedItemFlagPriority(item: ScannedItem): number {
     item.reading.isShiny ||
     item.reading.isCostume ||
     item.reading.isMaxBattle ||
+    item.reading.isXxl ||
     item.reading.isTraded ||
     ivSum === 45 ||
     ivSum === 0
@@ -164,6 +167,7 @@ export function toLibraryEntry(
     rare: false,
     sentimental: false,
     maxBattle: item.reading.isMaxBattle,
+    xxl: item.reading.isXxl === true,
     ordinaryExtra: false,
     alreadyTraded: item.reading.isTraded,
   };
@@ -197,6 +201,7 @@ export function toLibraryEntry(
     uncertainFields: nextUncertain.length ? nextUncertain : undefined,
     triage: 'undecided',
     sourceName: item.frame.sourceName,
+    frameNumber: item.frame.frameNumber,
     timestampSec: item.frame.timestampSec,
   };
 }

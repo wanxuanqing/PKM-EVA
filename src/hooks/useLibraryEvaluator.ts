@@ -17,11 +17,13 @@ export function useLibraryEvaluator({
   data,
   byId,
   active,
+  keepXxl = false,
 }: {
   entries: LibraryEntry[];
   data: Catalog;
   byId: Map<string, Species>;
   active: boolean;
+  keepXxl?: boolean;
 }) {
   const [calcsByEntry, setCalcsByEntry] = useState<Record<string, Record<string, IVResult>>>({});
   const [completedKey, setCompletedKey] = useState('');
@@ -100,14 +102,14 @@ export function useLibraryEvaluator({
     for (const entry of entries) {
       const result = calcsByEntry[entry.id] ?? plan.instant[entry.id];
       const hasResult = result !== undefined;
-      map.set(entry.id, evaluateLibraryEntry(entry, byId, data, result, hasResult));
+      map.set(entry.id, evaluateLibraryEntry(entry, byId, data, result, hasResult, { keepXxl }));
     }
     return map;
-  }, [entries, byId, data, calcsByEntry, plan.instant]);
+  }, [entries, byId, data, calcsByEntry, plan.instant, keepXxl]);
 
   const comparisons = useMemo<Map<string, LibraryComparison>>(
-    () => compareLibraryCopies(entries, evaluated),
-    [entries, evaluated],
+    () => compareLibraryCopies(entries, evaluated, { keepXxl }),
+    [entries, evaluated, keepXxl],
   );
 
   const busy = Boolean(plan.key) && completedKey !== plan.key;

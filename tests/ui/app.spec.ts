@@ -557,8 +557,14 @@ test('Top 50 lists league ideals, moves and type-specific raid shortlists on mob
   await expect(cards).toHaveCount(50);
   await expect(cards.first()).toContainText('PvPoke #1');
   await expect(cards.first().getByLabel('Evolution line')).toContainText('Meltan → Melmetal');
-  await expect(page.locator('.top-evolution')).toHaveCount(50);
+  expect(await page.locator('.top-evolution').count()).toBeGreaterThan(0);
+  await expect(page.getByText('No earlier evolution listed.')).toHaveCount(0);
   await expect(cards.first().locator('.top-ivs')).toHaveText(/Best IVs: \d+ \/ \d+ \/ \d+/);
+  // Quick filter finds a Top 50 Pokémon by earlier evolution name
+  await page.getByLabel('Filter Top 50 by Pokémon').fill('Meltan');
+  await expect(cards.first()).toContainText('Melmetal');
+  await page.getByLabel('Filter Top 50 by Pokémon').fill('');
+  await expect(cards).toHaveCount(50);
   await expect(cards.first()).toContainText('Elite TM');
   await expect(cards.first().locator('img')).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/top50-mobile.png' });
@@ -753,12 +759,10 @@ test('Useful paths includes A-or-better Max evolutions and copy capability condi
   ).toBeVisible();
   await search(page, 'Bounsweet');
   await stable(page);
-  await page
-    .getByRole('group', { name: 'Filter roles' })
-    .getByRole('button', { name: /^Max Battles/ })
-    .click();
+  await expect(
+    page.getByRole('group', { name: 'Filter roles' }).getByRole('button', { name: /^Max Battles/ }),
+  ).toHaveCount(0);
   await expect(page.locator('.role-Max')).toHaveCount(0);
-  await expect(page.getByText('No Max Battles options here.', { exact: true })).toBeVisible();
 });
 
 test('Max defender and healer roles have separate tiers, paths, move labels and offline lists', async ({
@@ -1183,13 +1187,14 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   await page.locator('#library-sort').selectOption('flagged');
   await expect(page.locator('.saved-card').first()).toContainText('Mewtwo');
 
-  await expect(page.getByText('#1 in library for', { exact: false })).toBeVisible();
-  await expect(page.getByText('Outranked in', { exact: false })).toBeVisible();
+  await expect(page.getByText('#1 ·', { exact: false })).toBeVisible();
+  await expect(page.getByText('Outranked (', { exact: false })).toBeVisible();
 
   const mewtwoCard = page.locator('.saved-card', { hasText: 'Mewtwo' });
   await expect(mewtwoCard).toContainText('CP mismatch');
   await mewtwoCard.getByRole('button', { name: /15\/14\/13 · Lv 40/ }).click();
-  await expect(mewtwoCard).toContainText(`CP ${exactCp.toLocaleString()} verified`);
+  await expect(mewtwoCard).toContainText('CP verified');
+  await expect(mewtwoCard).toContainText(`CP ${exactCp.toLocaleString()}`);
 
   const storedRaw = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -1210,7 +1215,7 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   expect(await page.evaluate(() => localStorage.getItem('pkm-eva:saved'))).toBeNull();
 
   await expect(
-    page.getByText('3 Pokémon stored only in this browser', { exact: false }),
+    page.getByText('3 Pokémon stored only on this device', { exact: false }),
   ).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -1223,7 +1228,7 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
   expect(backupJson).toContain('"app": "pkm-eva"');
   expect(backupJson).toContain('"count": 3');
   await expect(page.getByRole('region', { name: 'Local library backup' })).toContainText(
-    '(3 Pokémon).',
+    '· 3 Pokémon.',
   );
 
   await page.getByLabel('Select Duskull (14/1/2)').check();
@@ -1253,9 +1258,7 @@ test('unified library imports scanned batches, ranks duplicates, fixes CP inline
     buffer: Buffer.from(backupJson, 'utf8'),
   });
   await expect(page.locator('.saved-card')).toHaveCount(3);
-  await expect(page.locator('.saved-card', { hasText: 'Mewtwo' })).toContainText(
-    `CP ${exactCp.toLocaleString()} verified`,
-  );
+  await expect(page.locator('.saved-card', { hasText: 'Mewtwo' })).toContainText('CP verified');
 
   // Loading a backup onto a non-empty library offers Merge vs Replace cleanly
   await page.getByLabel('Load library backup JSON').setInputFiles({
@@ -1298,4 +1301,208 @@ test('URL hash routing supports deep links and browser Back/Forward navigation',
   await page.goBack();
   await expect(page).toHaveURL(/#assess\/mewtwo$/);
   await expect(page.getByText('Coverage & availability for Mewtwo')).toBeVisible();
+});
+
+test('Library Keep XXL toggle excludes XXL from Outranked and Needs Fix supports inline fixes', async ({
+  page,
+}) => {
+  const pointer = JSON.parse(await readFile(resolve('src/data/current.json'), 'utf8'));
+  const catalog = JSON.parse(await readFile(resolve('public' + pointer.file), 'utf8')) as Catalog;
+  const byId = new Map(catalog.species.map((s) => [s.id, s]));
+  const calcCpHp = (speciesId: string, ivs: [number, number, number], level: number) => {
+    const sp = byId.get(speciesId)!;
+    const cpm = catalog.cpm[Math.round((level - 1) * 2)];
+    const [a, d, h] = ivs;
+    const cp = Math.max(
+      10,
+      Math.floor(
+        ((sp.baseStats!.atk + a) *
+          Math.sqrt(sp.baseStats!.def + d) *
+          Math.sqrt(sp.baseStats!.hp + h) *
+          cpm *
+          cpm) /
+          10,
+      ),
+    );
+    const hp = Math.max(10, Math.floor((sp.baseStats!.hp + h) * cpm));
+    return { cp, hp };
+  };
+
+  const duskXxlStats = calcCpHp('duskull', [1, 12, 13], 20);
+  const duskWeakXxlStats = calcCpHp('duskull', [14, 1, 2], 20);
+  const duskRegularStats = calcCpHp('duskull', [5, 10, 10], 20);
+  const palkiaStats = calcCpHp('palkia', [15, 14, 15], 20);
+
+  await page.route('**/api/scan-appraisal', async (route) => {
+    const req = route.request().postDataJSON() as { frames: { id: string }[] };
+    const readings = [
+      {
+        speciesName: 'Duskull',
+        attackIv: 1,
+        defenseIv: 12,
+        hpIv: 13,
+        cp: duskXxlStats.cp,
+        hp: duskXxlStats.hp,
+        isXxl: true,
+        uncertainFields: [],
+      },
+      {
+        speciesName: 'Duskull',
+        attackIv: 5,
+        defenseIv: 10,
+        hpIv: 10,
+        cp: duskRegularStats.cp,
+        hp: duskRegularStats.hp,
+        isXxl: false,
+        uncertainFields: [],
+      },
+      {
+        speciesName: 'Duskull',
+        attackIv: 14,
+        defenseIv: 1,
+        hpIv: 2,
+        cp: duskWeakXxlStats.cp,
+        hp: duskWeakXxlStats.hp,
+        isXxl: true,
+        uncertainFields: [],
+      },
+      {
+        // Covered CP on Hoopa (Unbound): flagged as CP uncertain -> Needs Fix
+        speciesName: 'Hoopa',
+        formHints: ['Unbound'],
+        attackIv: 15,
+        defenseIv: 15,
+        hpIv: 14,
+        cp: 35,
+        hp: 139,
+        isXxl: false,
+        uncertainFields: ['cp'],
+      },
+      {
+        // Misidentified species + CP mismatch with no nearby IV fix -> Needs Fix
+        speciesName: 'Giratina',
+        formHints: ['Origin'],
+        attackIv: 15,
+        defenseIv: 14,
+        hpIv: 15,
+        cp: palkiaStats.cp,
+        hp: palkiaStats.hp,
+        isXxl: false,
+        uncertainFields: [],
+      },
+    ];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        results: req.frames.map((frame, i) => ({
+          id: frame.id,
+          readable: true,
+          reason: null,
+          formHints: [],
+          gender: 'unknown',
+          isShadow: false,
+          isShiny: false,
+          isCostume: false,
+          isTraded: false,
+          isMaxBattle: false,
+          confidence: 'high',
+          ...readings[i % readings.length],
+        })),
+      }),
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  await stable(page);
+  await page.getByRole('button', { name: /Saved/ }).click();
+
+  const samplePng = await readFile(resolve('public/icon-192.png'));
+  await page.locator('.library-import-box input[type="file"]').setInputFiles([
+    { name: 'dusk-xxl-good.png', mimeType: 'image/png', buffer: samplePng },
+    { name: 'dusk-regular.png', mimeType: 'image/png', buffer: samplePng },
+    { name: 'dusk-xxl-weak.png', mimeType: 'image/png', buffer: samplePng },
+    { name: 'hoopa-covered.png', mimeType: 'image/png', buffer: samplePng },
+    { name: 'palkia-wrong-species.png', mimeType: 'image/png', buffer: samplePng },
+  ]);
+
+  await page.getByRole('button', { name: 'Scan & add 5 frames to Library', exact: true }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(5);
+
+  const filterBar = page.getByRole('group', { name: 'Filter library' });
+  // With Keep XXL OFF, both the regular Duskull and weak XXL Duskull are Outranked by the strong XXL Duskull
+  await expect(filterBar.getByRole('button', { name: /Outranked 2/ })).toBeVisible();
+  await expect(filterBar.getByRole('button', { name: /Needs Fix 2/ })).toBeVisible();
+
+  // Toggle "Keep XXL" ON: XXL copies are excluded from Outranked in both directions (tab hides at 0)
+  const keepXxlToggle = page.getByRole('checkbox', { name: /Keep XXL/ });
+  await keepXxlToggle.check();
+  await expect(filterBar.getByRole('button', { name: /Outranked/ })).toHaveCount(0);
+
+  // Open Needs Fix tab and fix both flagged entries inline
+  await filterBar.getByRole('button', { name: /Needs Fix 2/ }).click();
+  await expect(page.locator('.saved-card')).toHaveCount(2);
+
+  // 1) Covered CP Hoopa: 1-tap "Keep IVs (clear CP warning)" resolves it immediately
+  const hoopaCard = page.locator('.saved-card', { hasText: 'Hoopa' });
+  await expect(hoopaCard).toContainText('CP uncertain');
+  await hoopaCard.getByRole('button', { name: 'Keep IVs (clear CP warning)', exact: true }).click();
+  await expect(filterBar.getByRole('button', { name: /Needs Fix 1/ })).toBeVisible();
+
+  // 2) Mismatched Giratina -> enter Edit Mode, switch species to Palkia, edit tags (Shiny + XXL + Rare), Save changes
+  const wrongCard = page.locator('.saved-card', { hasText: 'Giratina' });
+  await wrongCard.getByRole('button', { name: 'Edit / Fix', exact: true }).click();
+  const fixForm = wrongCard.locator('.library-fix-panel');
+  await fixForm.getByLabel('Species / form').fill('Palkia');
+  await fixForm.getByLabel('Choose matched species or form').selectOption('palkia');
+  await fixForm.getByRole('checkbox', { name: 'Shiny', exact: true }).check();
+  await fixForm.getByRole('checkbox', { name: 'XXL', exact: true }).check();
+  await fixForm.getByRole('checkbox', { name: 'Rare', exact: true }).check();
+  await noOverflow(page);
+  const editA11y = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(editA11y.violations).toEqual([]);
+  await fixForm.getByRole('button', { name: 'Save changes', exact: true }).click();
+
+  await expect(filterBar.getByRole('button', { name: /Needs Fix 0/ })).toBeVisible();
+  await filterBar.getByRole('button', { name: /All 5/ }).click();
+
+  const fixedPalkia = page.locator('.saved-card', { hasText: 'Palkia' });
+  await expect(fixedPalkia).toContainText('CP verified');
+  await expect(fixedPalkia).toContainText(`CP ${palkiaStats.cp.toLocaleString()}`);
+  await expect(fixedPalkia).toContainText('Shiny');
+  await expect(fixedPalkia).toContainText('XXL');
+  await expect(fixedPalkia).toContainText('Rare');
+
+  // Regular card can also enter Edit Mode to edit IV, CP, Shadow, and tags
+  const regularDuskull = page.locator('.saved-card', { hasText: '5 / 10 / 10' });
+  await regularDuskull.getByRole('button', { name: 'Edit', exact: true }).click();
+  const regularForm = regularDuskull.locator('.library-fix-panel');
+  await regularForm.getByRole('checkbox', { name: 'Shadow', exact: true }).check();
+  await regularForm.getByRole('checkbox', { name: 'Costume', exact: true }).check();
+  await regularForm.getByRole('button', { name: 'Save changes', exact: true }).click();
+  const shadowDuskullCard = page.locator('.saved-card', {
+    has: page.getByRole('heading', { name: 'Duskull (Shadow)', exact: true }),
+  });
+  await expect(shadowDuskullCard).toContainText('Costume');
+
+  // Verify sorting by Pokémon # (Dex): Duskull (#355) -> Palkia (#484) -> Hoopa (#720)
+  await page.locator('#library-sort').selectOption('dex');
+  const dexOrderNumbers = await page.locator('.saved-card .library-dex-num').allTextContents();
+  expect(dexOrderNumbers).toEqual(['#355', '#355', '#355', '#484', '#720']);
+
+  // Verify sorting by Frame #: Frame #1 -> #2 -> #3 -> #4 -> #5
+  await page.locator('#library-sort').selectOption('frame');
+  const frameMetas = await page.locator('.saved-card .library-card-meta').allTextContents();
+  expect(frameMetas[0]).toContain('Frame #1');
+  expect(frameMetas[1]).toContain('Frame #2');
+  expect(frameMetas[2]).toContain('Frame #3');
+  expect(frameMetas[3]).toContain('Frame #4');
+  expect(frameMetas[4]).toContain('Frame #5');
+
+  await noOverflow(page);
+  const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(a11y.violations).toEqual([]);
 });

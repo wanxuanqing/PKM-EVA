@@ -24,6 +24,7 @@ export type AppraisalReading = {
   isCostume: boolean;
   isTraded: boolean;
   isMaxBattle: boolean;
+  isXxl?: boolean;
   confidence: AppraisalConfidence;
   uncertainFields: string[];
 };

@@ -37,6 +37,7 @@ const defaults: Settings = {
   threshold: 95,
   gender: 'unknown',
   eventPaths: false,
+  keepXxl: false,
 };
 const noFlags: CollectionFlags = {
   shiny: false,
@@ -44,6 +45,7 @@ const noFlags: CollectionFlags = {
   rare: false,
   sentimental: false,
   maxBattle: false,
+  xxl: false,
   ordinaryExtra: false,
   alreadyTraded: false,
 };
@@ -53,6 +55,7 @@ function initialSettings(): Settings {
     ...defaults,
     maxLevel: validLevel(stored.maxLevel ?? 0) && stored.maxLevel! <= 50 ? stored.maxLevel! : 50,
     bestBuddy: stored.bestBuddy === true,
+    keepXxl: stored.keepXxl === true,
     floor:
       Number.isInteger(stored.floor) && stored.floor! >= 0 && stored.floor! <= 15
         ? stored.floor!
@@ -131,6 +134,7 @@ export default function App({ data }: { data: Catalog }) {
     data,
     byId,
     active: page === 'saved',
+    keepXxl: Boolean(settings.keepXxl),
   });
   const options = useMemo(
     () => baseOptions.map((o) => ({ ...o, result: calculations[o.key] })),
@@ -148,8 +152,9 @@ export default function App({ data }: { data: Catalog }) {
       threshold: settings.threshold,
       thresholdVersion: 2,
       floor: settings.floor,
+      keepXxl: settings.keepXxl === true,
     });
-  }, [settings.maxLevel, settings.bestBuddy, settings.threshold, settings.floor]);
+  }, [settings.maxLevel, settings.bestBuddy, settings.threshold, settings.floor, settings.keepXxl]);
 
   useEffect(() => {
     if (!toast) return;
@@ -189,6 +194,7 @@ export default function App({ data }: { data: Catalog }) {
       shiny: payload.flags.shiny,
       costume: payload.flags.costume,
       maxBattle: payload.flags.maxBattle,
+      xxl: payload.flags.xxl,
       alreadyTraded: payload.flags.alreadyTraded,
     });
     setFilter('All');
@@ -222,7 +228,12 @@ export default function App({ data }: { data: Catalog }) {
     choose(p);
     setFields(s.ivs.map(String));
     setEdited(true);
-    setSettings({ ...defaults, ...s.settings, gender: copyGender(p, s.settings.gender) });
+    setSettings((prev) => ({
+      ...defaults,
+      ...s.settings,
+      keepXxl: prev.keepXxl,
+      gender: copyGender(p, s.settings.gender),
+    }));
     setMaxLevel(String(s.settings.maxLevel));
     setThreshold(String(s.settings.threshold));
     setCurrentLevel(s.settings.currentLevel === undefined ? '' : String(s.settings.currentLevel));
@@ -418,30 +429,34 @@ export default function App({ data }: { data: Catalog }) {
                       <h2>
                         Useful paths <span>{options.length}</span>
                       </h2>
-                      <span>One copy, more possibilities</span>
+                      <span>GL/UL &gt;{settings.threshold}% · ML/Raid &gt;90%</span>
                     </div>
                     <div className="role-filters" role="group" aria-label="Filter roles">
-                      {['All', 'GL', 'UL', 'ML', 'Raid', 'Max', 'Gym'].map((f) => (
-                        <button
-                          key={f}
-                          className={filter === f ? 'active' : ''}
-                          aria-pressed={filter === f}
-                          onClick={() => setFilter(f)}
-                        >
-                          {f === 'Raid'
-                            ? 'Raids'
-                            : f === 'Max'
-                              ? 'Max Battles'
-                              : f === 'Gym'
-                                ? 'Gym Defense'
-                                : f}
-                          <span>
-                            {f === 'All'
-                              ? options.length
-                              : options.filter((o) => o.role === f).length}
-                          </span>
-                        </button>
-                      ))}
+                      {(['All', 'GL', 'UL', 'ML', 'Raid', 'Max', 'Gym'] as const)
+                        .filter(
+                          (f) => f === 'All' || filter === f || options.some((o) => o.role === f),
+                        )
+                        .map((f) => (
+                          <button
+                            key={f}
+                            className={filter === f ? 'active' : ''}
+                            aria-pressed={filter === f}
+                            onClick={() => setFilter(f)}
+                          >
+                            {f === 'Raid'
+                              ? 'Raids'
+                              : f === 'Max'
+                                ? 'Max Battles'
+                                : f === 'Gym'
+                                  ? 'Gym Defense'
+                                  : f}
+                            <span>
+                              {f === 'All'
+                                ? options.length
+                                : options.filter((o) => o.role === f).length}
+                            </span>
+                          </button>
+                        ))}
                     </div>
                     <div className="result-list" aria-busy={busy}>
                       {shown.map((o) => (
@@ -569,6 +584,7 @@ export default function App({ data }: { data: Catalog }) {
                   onRestoreBackup={restoreFromBackup}
                   onMarkBackedUp={markBackedUp}
                   onUndo={undoLastChange}
+                  onToggleKeepXxl={(next) => setSettings((s) => ({ ...s, keepXxl: next }))}
                   onNotify={setToast}
                 />
               )}

@@ -167,6 +167,7 @@ export function recommendation(
     flags.rare ||
     flags.sentimental ||
     flags.maxBattle ||
+    Boolean(flags.xxl && settings.keepXxl) ||
     ivs.every((v) => v === 15) ||
     ivs.every((v) => v === 0);
   if (collectible)
@@ -174,7 +175,7 @@ export function recommendation(
       verdict: 'Keep',
       title: 'There’s more to this copy.',
       reason:
-        'A collection reason is present. Shiny, costume, rarity, sentimental, Max Battle, perfect and zero-IV copies can be worth keeping regardless of battle IVs.',
+        'A collection reason is present. Shiny, costume, rarity, sentimental, Max Battle, Showcase XXL (when enabled), perfect and zero-IV copies can be worth keeping regardless of battle IVs.',
     };
   if (!ready)
     return {

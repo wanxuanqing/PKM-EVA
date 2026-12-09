@@ -179,6 +179,7 @@ export type Settings = {
   threshold: number;
   gender: 'unknown' | 'male' | 'female' | 'genderless';
   eventPaths: boolean;
+  keepXxl?: boolean;
 };
 export type CollectionFlags = {
   shiny: boolean;
@@ -186,6 +187,7 @@ export type CollectionFlags = {
   rare: boolean;
   sentimental: boolean;
   maxBattle: boolean;
+  xxl?: boolean;
   ordinaryExtra: boolean;
   alreadyTraded: boolean;
 };

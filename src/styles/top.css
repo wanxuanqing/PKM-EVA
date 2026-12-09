@@ -9,10 +9,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 24px 0;
+  margin: 16px 0 12px;
 }
 .top-controls button {
-  padding: 12px 18px;
+  padding: 10px 16px;
   border: 1px solid #64748b;
   border-radius: 8px;
   background: white;
@@ -22,13 +22,64 @@
   background: #163f39;
   color: white;
 }
+.top-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 10px 0;
+}
+.top-filter-row input[type='search'] {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
 .top-type {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
 }
 .top-type select {
-  padding: 10px;
+  width: auto;
+  min-width: 130px;
+  padding: 8px 10px;
+}
+.top-summary-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.top-rules {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 0 12px;
+  max-width: 900px;
+}
+.top-rules > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+.top-rules[open] > summary .icon-chevron {
+  transform: rotate(180deg);
+}
+.top-rules > div {
+  padding-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #515f45;
 }
 .top-grid {
   display: grid;

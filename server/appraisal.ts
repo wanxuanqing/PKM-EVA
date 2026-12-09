@@ -65,6 +65,7 @@ Follow these strict Pokémon GO reading rules for every image:
    - isCostume: true only if wearing an event hat, bow, glasses, or costume.
    - isTraded: true only if a traded tag/indicator is visible.
    - isMaxBattle: true only if Dynamax/Gigantamax red clouds, Max Battle badge, or Max Moves UI is visible.
+   - isXxl: true only if an "XXL" size tag/pill is visible above or next to Weight or Height (do NOT set true for "XL", "XS", or "XXS").
 5. Unreadable / Non-Appraisal Frames:
    - If an image is NOT a Pokémon GO appraisal screen (e.g., storage grid, map, blurry mid-swipe frame, or IV bars are missing/occluded), set readable = false, explain concisely in reason, and return null for unreadable numeric/species fields. Never guess or fabricate readings.
 6. Return one result object per input frame, preserving the exact frame id provided before each image.`;
@@ -94,6 +95,7 @@ const APPRAISAL_RESPONSE_SCHEMA: Schema = {
           'isCostume',
           'isTraded',
           'isMaxBattle',
+          'isXxl',
           'confidence',
           'uncertainFields',
         ],
@@ -114,6 +116,7 @@ const APPRAISAL_RESPONSE_SCHEMA: Schema = {
           isCostume: { type: Type.BOOLEAN },
           isTraded: { type: Type.BOOLEAN },
           isMaxBattle: { type: Type.BOOLEAN },
+          isXxl: { type: Type.BOOLEAN },
           confidence: { type: Type.STRING, enum: ['high', 'medium', 'low'] },
           uncertainFields: { type: Type.ARRAY, items: { type: Type.STRING } },
         },
@@ -167,6 +170,7 @@ function sanitizeReading(raw: Record<string, unknown>, fallbackId: string): Appr
     isCostume: raw.isCostume === true,
     isTraded: raw.isTraded === true,
     isMaxBattle: raw.isMaxBattle === true,
+    isXxl: raw.isXxl === true,
     confidence: sanitizeConfidence(raw.confidence),
     uncertainFields,
   };
