@@ -119,14 +119,6 @@ export function ResultCard({
         ) : (
           <div className="calculating">Comparing IV combinations…</div>
         ))}
-      <p className="small-note">
-        IV preference:{' '}
-        {isRaid || role === 'ML'
-          ? 'overall IVs strictly above 90% (at least 41/45).'
-          : `stat-product percentile strictly above ${settings.threshold}%.`}
-        {role === 'ML' &&
-          ' Percentile and rank compare this form’s IV spreads, not the IV sum or raid damage.'}
-      </p>
       {r?.overCap && (
         <p className="inline-warning">
           Already over the cap: this target would be CP {r.currentCP?.toLocaleString()} at your
@@ -163,6 +155,14 @@ export function ResultCard({
           Details & requirements <Icon name="chevron" size={16} />
         </summary>
         <div className="detail-content">
+          <p className="small-note">
+            IV preference:{' '}
+            {isRaid || role === 'ML'
+              ? 'overall IVs strictly above 90% (at least 41/45).'
+              : `stat-product percentile strictly above ${settings.threshold}%.`}
+            {role === 'ML' &&
+              ' Percentile and rank compare this form’s IV spreads, not the IV sum or raid damage.'}
+          </p>
           {!isRaid && r?.stats && (
             <>
               <div className="detail-grid">

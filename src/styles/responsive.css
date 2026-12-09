@@ -108,20 +108,22 @@
     padding: 0 22px;
   }
   .hero {
-    padding: 35px 0 29px;
+    padding: 16px 0 14px;
   }
   .hero h1 {
-    font-size: 43px;
-    letter-spacing: -2px;
-    margin: 12px 0;
+    font-size: 28px;
+    letter-spacing: -1.1px;
+    margin: 0 0 4px;
   }
   .hero p {
-    font-size: 14px;
-    line-height: 1.85;
+    font-size: 13px;
+    line-height: 1.5;
   }
   .hero .eyebrow {
-    font-size: 10px;
-    letter-spacing: 1.2px;
+    display: none;
+  }
+  .phone-break {
+    display: none;
   }
   .catalog-note {
     display: none;
@@ -348,6 +350,9 @@
   .paper {
     padding: 20px;
   }
+  .paper.paper-accordion {
+    padding: 0 20px;
+  }
   .page-panel > h1 {
     font-size: 32px;
     line-height: 1.2;
@@ -407,9 +412,6 @@
     font-size: 13px;
     min-height: 44px;
   }
-  .phone-break {
-    display: block;
-  }
 }
 @media (max-width: 430px) {
   .header-inner {
@@ -446,17 +448,13 @@
     padding: 0 16px;
   }
   .hero {
-    padding: 29px 2px 25px;
+    padding: 12px 2px 12px;
   }
   .hero h1 {
-    font-size: 39px;
+    font-size: 25px;
   }
   .hero p {
-    font-size: 14px;
-  }
-  .hero .eyebrow {
-    font-size: 9px;
-    letter-spacing: 1.1px;
+    font-size: 13px;
   }
   .input-card {
     padding: 21px 19px;

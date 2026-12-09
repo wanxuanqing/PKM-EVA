@@ -12,6 +12,7 @@ import {
   exportLibraryCsv,
   exportLibraryJson,
   parseLibraryImportJson,
+  revalidateEntryCp,
   sortLibraryEntries,
   type LibraryEntry,
 } from '../src/lib/library';
@@ -62,12 +63,12 @@ function makeEntry(
   };
 }
 
-function evalAll(entries: LibraryEntry[]) {
+function evalAll(entries: LibraryEntry[], options?: { keepXxl?: boolean }) {
   const map = new Map<string, ReturnType<typeof evaluateLibraryEntry>>();
   for (const entry of entries) {
-    const { options } = buildEntryOptions(entry, byId, data);
+    const { options: entryOptions } = buildEntryOptions(entry, byId, data);
     const calcs: Record<string, ReturnType<typeof assessIVs>> = {};
-    for (const o of options) {
+    for (const o of entryOptions) {
       if (!['GL', 'UL', 'ML'].includes(o.role) || !o.species.baseStats) continue;
       const calc = {
         base: o.species.baseStats,
@@ -80,7 +81,7 @@ function evalAll(entries: LibraryEntry[]) {
       };
       calcs[o.key] = assessIVs(calc, entry.ivs, distribution(calc), entry.settings.currentLevel);
     }
-    map.set(entry.id, evaluateLibraryEntry(entry, byId, data, calcs, true));
+    map.set(entry.id, evaluateLibraryEntry(entry, byId, data, calcs, true, options));
   }
   return map;
 }
@@ -290,5 +291,103 @@ describe('unified library cross-copy comparison, deduplication, and export', () 
       'clean',
       'mismatch',
     ]);
+    // Pokémon # (Dex) ascending: Bulbasaur (#1), Charizard (#6), Mewtwo (#150), Duskull (#355), Azelf (#482)
+    expect(sortLibraryEntries(entries, 'dex', evaluated, byId).map((e) => e.id)).toEqual([
+      'shiny',
+      'unverified',
+      'mismatch',
+      'clean',
+      'uncertain',
+    ]);
+
+    // Frame # ascending (scanned frames first, legacy timestamp fallback, manual saves last)
+    const framedEntries = [
+      makeEntry('manual', 'mewtwo', [15, 15, 15]),
+      makeEntry('f3', 'duskull', [10, 10, 10], { frameNumber: 3, timestampSec: 6.2 }),
+      makeEntry('legacy', 'charizard', [12, 12, 12], { timestampSec: 12.0 }),
+      makeEntry('f1', 'bulbasaur', [14, 14, 14], { frameNumber: 1, timestampSec: 1.5 }),
+      makeEntry('f2', 'azelf', [13, 13, 13], { frameNumber: 2, timestampSec: 3.8 }),
+    ];
+    expect(sortLibraryEntries(framedEntries, 'frame', evaluated, byId).map((e) => e.id)).toEqual([
+      'f1',
+      'f2',
+      'f3',
+      'legacy',
+      'manual',
+    ]);
+  });
+
+  it('toggles Keep XXL for Showcases and excludes XXL from Outranked in both directions when enabled', () => {
+    const strongXxl = makeEntry('strong-xxl', 'duskull', [1, 12, 13], {
+      cp: 412,
+      cpStatus: 'verified',
+      flags: { ...baseFlags, xxl: true },
+    });
+    const regularMid = makeEntry('regular-mid', 'duskull', [5, 10, 10], {
+      cp: 395,
+      cpStatus: 'verified',
+    });
+    const weakXxl = makeEntry('weak-xxl', 'duskull', [14, 1, 2], {
+      cp: 389,
+      cpStatus: 'verified',
+      flags: { ...baseFlags, xxl: true },
+    });
+    const entries = [strongXxl, regularMid, weakXxl];
+
+    // With keepXxl OFF (default): XXL copies participate in normal verdict & Outranked comparison
+    const evalOff = evalAll(entries, { keepXxl: false });
+    const compOff = compareLibraryCopies(entries, evalOff, { keepXxl: false });
+    expect(evalOff.get('weak-xxl')!.protectedCopy).toBe(false);
+    expect(evalOff.get('weak-xxl')!.verdict?.verdict).not.toBe('Keep');
+    expect(compOff.get('regular-mid')!.isFullyOutranked).toBe(true);
+    expect(compOff.get('weak-xxl')!.isFullyOutranked).toBe(true);
+
+    const searchOff = buildPokemonGoSearchString(entries, byId, 'transfer', { keepXxl: false });
+    expect(searchOff).toContain('cp389');
+    expect(searchOff).not.toContain('!xxl');
+
+    // With keepXxl ON: XXL copies get Keep, are protected from transfer, and are completely
+    // excluded from Outranked assessment in BOTH directions (neither marked Outranked nor
+    // allowed to outrank regular battle copies).
+    const evalOn = evalAll(entries, { keepXxl: true });
+    const compOn = compareLibraryCopies(entries, evalOn, { keepXxl: true });
+    expect(evalOn.get('weak-xxl')!.protectedCopy).toBe(true);
+    expect(evalOn.get('weak-xxl')!.verdict?.verdict).toBe('Keep');
+    expect(compOn.get('weak-xxl')!.isFullyOutranked).toBe(false);
+    expect(compOn.get('weak-xxl')!.outrankedBy).toEqual([]);
+    expect(compOn.get('strong-xxl')!.leaderRoles).toEqual([]);
+    // Regular copy is NOT outranked by the strong XXL copy!
+    expect(compOn.get('regular-mid')!.isFullyOutranked).toBe(false);
+    expect(compOn.get('regular-mid')!.outrankedBy).toEqual([]);
+
+    const searchOn = buildPokemonGoSearchString(entries, byId, 'transfer', { keepXxl: true });
+    expect(searchOn).toContain('cp395');
+    expect(searchOn).not.toContain('cp412');
+    expect(searchOn).not.toContain('cp389');
+    expect(searchOn).toContain('!shiny&!shadow&!4*&!costume&!favorite&!xxl');
+
+    // Dedupe key, CSV export, and Special flags sort all recognize XXL
+    const plainSame = makeEntry('plain-same', 'duskull', [1, 12, 13], { cp: 412 });
+    expect(entryDedupeKey(strongXxl)).not.toBe(entryDedupeKey(plainSame));
+    const csv = exportLibraryCsv(entries, evalOn, compOn, byId);
+    expect(csv).toContain(',XXL,');
+    expect(sortLibraryEntries([regularMid, weakXxl], 'special', evalOn, byId)[0].id).toBe(
+      'weak-xxl',
+    );
+  });
+
+  it('clears covered CP warnings cleanly when revalidating an entry with blank CP', () => {
+    const hoopa = byId.get('hoopa_unbound')!;
+    const covered = makeEntry('hoopa-1', 'hoopa_unbound', [15, 15, 14], {
+      cp: null,
+      cpStatus: 'unverified',
+      cpReason: 'CP 35 looks covered or uncertain.',
+      uncertainFields: ['cp', 'form'],
+    });
+    const cleaned = revalidateEntryCp(covered, hoopa, data.cpm);
+    expect(cleaned.cpStatus).toBe('unverified');
+    expect(cleaned.cpReason).toBeUndefined();
+    expect(cleaned.suggestions).toEqual([]);
+    expect(cleaned.uncertainFields).toBeUndefined();
   });
 });

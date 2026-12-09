@@ -38,7 +38,9 @@ import { readIvBarsFromRgba } from '../src/lib/ivBarReader';
 import {
   isNonRetryableQuotaError,
   mergePixelIvReading,
+  scannedItemFlagPriority,
   sortScannedItemsForReview,
+  toLibraryEntry,
   type ScannedItem,
 } from '../src/components/scanner/scannerHelpers';
 import {
@@ -1726,5 +1728,73 @@ describe('deterministic IV bar pixel reader', () => {
     expect(evolvedCoveredCp.selectedSpecies?.id).toBe('dusknoir');
     expect(evolvedCoveredCp.addedUncertainFields).toContain('form');
     expect(evolvedCoveredCp.candidates.map((c) => c.id)).toContain('duskull');
+  });
+
+  it('maps isXxl into library entries and prioritizes XXL frames as special flags in scan review', () => {
+    const duskull = byId.get('duskull')!;
+    const stats = statsAt(duskull.baseStats!, [10, 10, 10], 20, data.cpm);
+    const makeItem = (id: string, isXxl: boolean): ScannedItem => ({
+      frame: {
+        id,
+        dataUrl: 'data:image/jpeg;base64,AAAA',
+        mimeType: 'image/jpeg',
+        width: 100,
+        height: 200,
+        sourceName: 'test.png',
+        sourceKind: 'image',
+        sourceId: 'src-1',
+        frameNumber: id === 'xxl' ? 4 : 1,
+        included: true,
+      },
+      reading: {
+        id,
+        readable: true,
+        reason: null,
+        speciesName: 'Duskull',
+        formHints: [],
+        attackIv: 10,
+        defenseIv: 10,
+        hpIv: 10,
+        cp: stats.cp,
+        hp: stats.hp,
+        gender: 'unknown',
+        isShadow: false,
+        isShiny: false,
+        isCostume: false,
+        isTraded: false,
+        isMaxBattle: false,
+        isXxl,
+        confidence: 'high',
+        uncertainFields: [],
+      },
+      candidates: [duskull],
+      selectedSpecies: duskull,
+      appliedIvs: [10, 10, 10],
+      verification: verifyAppraisalStats(duskull, [10, 10, 10], stats.cp, stats.hp, data.cpm),
+    });
+
+    const plain = makeItem('plain', false);
+    const xxl = makeItem('xxl', true);
+    expect(scannedItemFlagPriority(plain)).toBe(4);
+    expect(scannedItemFlagPriority(xxl)).toBe(3);
+    expect(sortScannedItemsForReview([plain, xxl], 'flagged').map((i) => i.frame.id)).toEqual([
+      'xxl',
+      'plain',
+    ]);
+
+    const libEntry = toLibraryEntry(
+      xxl,
+      {
+        maxLevel: 50,
+        bestBuddy: false,
+        floor: 0,
+        threshold: 95,
+        gender: 'unknown',
+        eventPaths: false,
+      },
+      data.version,
+    );
+    expect(libEntry?.flags.xxl).toBe(true);
+    expect(libEntry?.frameNumber).toBe(4);
   });
 });

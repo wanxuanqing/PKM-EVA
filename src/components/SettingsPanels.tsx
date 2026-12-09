@@ -197,18 +197,30 @@ export function SettingsPanels({
                 ['rare', 'Rare'],
                 ['sentimental', 'Sentimental'],
                 ['maxBattle', 'Max Battle capable'],
+                ['xxl', 'XXL (Showcase)'],
               ] as const
             ).map(([key, label]) => (
               <label className="check-row" key={key}>
                 <input
                   type="checkbox"
-                  checked={flags[key]}
+                  checked={Boolean(flags[key])}
                   onChange={(e) => onChangeFlags((f) => ({ ...f, [key]: e.target.checked }))}
                 />
                 {label}
               </label>
             ))}
           </div>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.keepXxl)}
+              onChange={(e) => onChangeSettings((s) => ({ ...s, keepXxl: e.target.checked }))}
+            />
+            <span>
+              Keep XXL for Showcases
+              <small>Marks XXL copies as Keep and excludes them from Outranked comparisons.</small>
+            </span>
+          </label>
           <label className="check-row">
             <input
               type="checkbox"

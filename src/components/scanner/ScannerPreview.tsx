@@ -116,9 +116,10 @@ export function ScannerPreview({
                 decoding="async"
               />
               <span className="scanner-thumb-tag">
+                #{frame.frameNumber ?? index + 1}
                 {frame.timestampSec !== undefined
-                  ? formatTimestamp(frame.timestampSec)
-                  : `#${index + 1}`}
+                  ? ` · ${formatTimestamp(frame.timestampSec)}`
+                  : ''}
                 {frame.pixelIvs ? ` · ${frame.pixelIvs.ivs.join('/')}` : ''}
               </span>
               <button

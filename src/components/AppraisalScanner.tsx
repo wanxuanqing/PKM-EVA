@@ -165,6 +165,7 @@ export function AppraisalScanner({
           shiny: item.reading.isShiny,
           costume: item.reading.isCostume,
           maxBattle: item.reading.isMaxBattle,
+          xxl: item.reading.isXxl === true,
           alreadyTraded: item.reading.isTraded,
         },
       });
@@ -206,7 +207,16 @@ export function AppraisalScanner({
           }
         }
         if (controller.signal.aborted) return;
-        setFrames((prev) => (options.replaceAll ? extracted : [...prev, ...extracted]));
+        setFrames((prev) => {
+          const base = options.replaceAll
+            ? 0
+            : prev.reduce((max, f) => Math.max(max, f.frameNumber ?? 0), 0);
+          const numbered = extracted.map((frame, i) => ({
+            ...frame,
+            frameNumber: base + i + 1,
+          }));
+          return options.replaceAll ? numbered : [...prev, ...numbered];
+        });
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Could not read the selected media.');
@@ -344,10 +354,18 @@ export function AppraisalScanner({
     let totalDupes = 0;
     let totalUnreadable = 0;
 
+    const frameNumberById = new Map(
+      frames.map((frame, idx) => [frame.id, frame.frameNumber ?? idx + 1]),
+    );
+
     const buildItem = (frame: PreviewFrame, rawReading: AppraisalReading): ScannedItem => {
-      const mergedReading = mergePixelIvReading(rawReading, frame.pixelIvs);
+      const numberedFrame: PreviewFrame = {
+        ...frame,
+        frameNumber: frame.frameNumber ?? frameNumberById.get(frame.id),
+      };
+      const mergedReading = mergePixelIvReading(rawReading, numberedFrame.pixelIvs);
       const ivs = mergedReading.readable ? readingIvs(mergedReading) : null;
-      const ivSource = frame.pixelIvs ? 'pixel' : 'gemini';
+      const ivSource = numberedFrame.pixelIvs ? 'pixel' : 'gemini';
       const resolved = resolveAppraisalSpeciesAndVerify(
         data.species,
         mergedReading,
@@ -366,7 +384,7 @@ export function AppraisalScanner({
         ]),
       ];
       return {
-        frame,
+        frame: numberedFrame,
         reading: { ...mergedReading, uncertainFields: nextUncertain },
         candidates: resolved.candidates,
         selectedSpecies: resolved.selectedSpecies,

@@ -32,6 +32,7 @@ export type LibraryEntry = {
   triage?: TriageStatus;
   note?: string;
   sourceName?: string;
+  frameNumber?: number;
   timestampSec?: number;
 };
 
@@ -75,16 +76,17 @@ export type LibraryComparison = {
 
 export const MAX_LIBRARY_ENTRIES = 10_000;
 
-export function isProtectedCopy(entry: LibraryEntry): boolean {
+export function isProtectedCopy(entry: LibraryEntry, keepXxl = false): boolean {
   const f = entry.flags;
-  return (
+  return Boolean(
     f.shiny ||
     f.costume ||
     f.rare ||
     f.sentimental ||
     f.maxBattle ||
+    (keepXxl && f.xxl) ||
     entry.ivs.every((v) => v === 15) ||
-    entry.ivs.every((v) => v === 0)
+    entry.ivs.every((v) => v === 0),
   );
 }
 
@@ -100,6 +102,7 @@ export function entryDedupeKey(
     entry.flags.costume ? 'C' : '',
     entry.flags.maxBattle ? 'M' : '',
     entry.flags.alreadyTraded ? 'T' : '',
+    entry.flags.xxl ? 'X' : '',
   ].join('|');
 }
 
@@ -228,10 +231,12 @@ export function evaluateLibraryEntry(
   data: Catalog,
   calculations: Record<string, IVResult> | undefined,
   ready: boolean,
+  evalOptions?: { keepXxl?: boolean },
 ): EvaluatedLibraryEntry {
+  const keepXxl = evalOptions?.keepXxl ?? Boolean(entry.settings.keepXxl);
   const { species, options: baseOptions } = buildEntryOptions(entry, byId, data);
   const overall = overallIV(entry.ivs);
-  const protectedCopy = isProtectedCopy(entry);
+  const protectedCopy = isProtectedCopy(entry, keepXxl);
   if (!species) {
     return {
       entryId: entry.id,
@@ -251,6 +256,7 @@ export function evaluateLibraryEntry(
   const effectiveSettings: Settings = {
     ...entry.settings,
     gender: copyGender(species, entry.settings.gender),
+    keepXxl,
   };
   const verdict = recommendation(
     species,
@@ -276,13 +282,16 @@ export function evaluateLibraryEntry(
 
 /**
  * Deterministically compares copies across the single unified library by battle target role.
- * Never marks protected copies (Shiny/Costume/Shadow/Rare/Sentimental/Max/100%/0%/CP-mismatch)
- * as fully outranked transfer candidates.
+ * Never marks protected copies (Shiny/Costume/Shadow/Rare/Sentimental/Max/100%/0%/CP-mismatch,
+ * plus Showcase XXL when keepXxl is enabled) as fully outranked transfer candidates.
+ * When keepXxl is enabled, XXL copies are also excluded from outranking regular battle copies.
  */
 export function compareLibraryCopies(
   entries: LibraryEntry[],
   evaluated: Map<string, EvaluatedLibraryEntry>,
+  options?: { keepXxl?: boolean },
 ): Map<string, LibraryComparison> {
+  const keepXxl = options?.keepXxl === true;
   const byEntry = new Map(entries.map((e) => [e.id, e]));
   const result = new Map<string, LibraryComparison>();
   for (const e of entries) {
@@ -299,6 +308,7 @@ export function compareLibraryCopies(
 
   for (const entry of entries) {
     if (entry.cpStatus === 'mismatch') continue;
+    if (keepXxl && entry.flags.xxl) continue;
     const evalItem = evaluated.get(entry.id);
     if (!evalItem || !evalItem.ready) continue;
     for (const role of evalItem.roles) {
@@ -350,9 +360,11 @@ export function compareLibraryCopies(
     const evalItem = evaluated.get(id);
     if (!entry || !evalItem || !evalItem.ready) continue;
     const isShadow = evalItem.species?.shadow === true;
+    const isExcludedXxl = keepXxl && entry.flags.xxl === true;
     const comparableRoles = evalItem.roles.filter((r) => r.role !== 'Max' && !r.blocked);
     comp.isFullyOutranked =
       !evalItem.protectedCopy &&
+      !isExcludedXxl &&
       !isShadow &&
       entry.cpStatus !== 'mismatch' &&
       comparableRoles.length > 0 &&
@@ -370,9 +382,13 @@ export function revalidateEntryCp(
 ): LibraryEntry {
   const prevUncertain = (entry.uncertainFields ?? []).filter((f) => f !== 'form');
   if (entry.cp === undefined || entry.cp === null) {
+    const cleanedUncertain = prevUncertain.filter((f) => f.toLowerCase() !== 'cp');
     return {
       ...entry,
-      uncertainFields: prevUncertain.length ? prevUncertain : undefined,
+      cpStatus: 'unverified',
+      cpReason: undefined,
+      suggestions: [],
+      uncertainFields: cleanedUncertain.length ? cleanedUncertain : undefined,
     };
   }
   const check = verifyAppraisalStats(
@@ -410,14 +426,16 @@ export function buildPokemonGoSearchString(
   entries: LibraryEntry[],
   byId: Map<string, Species>,
   mode: 'transfer' | 'trade' = 'transfer',
+  options?: { keepXxl?: boolean },
 ): string {
+  const keepXxl = options?.keepXxl === true;
   const clauses: string[] = [];
   const seen = new Set<string>();
 
   for (const entry of entries) {
     const species = byId.get(entry.speciesId);
     if (!species) continue;
-    if (mode === 'transfer' && (isProtectedCopy(entry) || species.shadow)) continue;
+    if (mode === 'transfer' && (isProtectedCopy(entry, keepXxl) || species.shadow)) continue;
     const clause = entry.cp && entry.cp >= 10 ? `${species.dex}&cp${entry.cp}` : `${species.dex}`;
     if (seen.has(clause)) continue;
     seen.add(clause);
@@ -429,16 +447,18 @@ export function buildPokemonGoSearchString(
   // Pokémon GO search syntax: & binds tighter than , in some cases; wrapping with safe exclusions
   // works cleanly when matching dex numbers & CPs.
   // Specifically: "<dex1,dex2>&cp<cp1>,cp<cp2>" or per-copy "cp123,cp456&dex1,dex2"
+  const eligibleEntries = entries.filter((e) => {
+    const sp = byId.get(e.speciesId);
+    return sp && (mode !== 'transfer' || (!isProtectedCopy(e, keepXxl) && !sp.shadow));
+  });
   const dexes = [
-    ...new Set(entries.map((e) => byId.get(e.speciesId)?.dex).filter((d): d is number => !!d)),
+    ...new Set(
+      eligibleEntries.map((e) => byId.get(e.speciesId)?.dex).filter((d): d is number => !!d),
+    ),
   ].sort((a, b) => a - b);
   const cps = [
     ...new Set(
-      entries
-        .filter((e) => {
-          const sp = byId.get(e.speciesId);
-          return sp && (mode !== 'transfer' || (!isProtectedCopy(e) && !sp.shadow));
-        })
+      eligibleEntries
         .map((e) => e.cp)
         .filter((cp): cp is number => typeof cp === 'number' && cp >= 10),
     ),
@@ -449,8 +469,10 @@ export function buildPokemonGoSearchString(
   if (cps.length) parts.push(cps.map((cp) => `cp${cp}`).join(','));
   if (mode === 'transfer') {
     parts.push('!shiny', '!shadow', '!4*', '!costume', '!favorite');
+    if (keepXxl) parts.push('!xxl');
   } else {
     parts.push('!shiny', '!shadow', '!4*', '!traded', '!favorite');
+    if (keepXxl) parts.push('!xxl');
   }
   return parts.join('&');
 }
@@ -484,6 +506,7 @@ export function exportLibraryCsv(
     'Box Standing',
     'Flags',
     'Saved Date',
+    'Frame #',
   ];
   const rows = [header.join(',')];
   for (const entry of entries) {
@@ -495,6 +518,7 @@ export function exportLibraryCsv(
     if (entry.flags.shiny) flags.push('Shiny');
     if (entry.flags.costume) flags.push('Costume');
     if (entry.flags.maxBattle) flags.push('Max');
+    if (entry.flags.xxl) flags.push('XXL');
     if (entry.flags.alreadyTraded) flags.push('Traded');
     if (entry.flags.rare) flags.push('Rare');
     if (entry.flags.sentimental) flags.push('Sentimental');
@@ -527,6 +551,7 @@ export function exportLibraryCsv(
         standing,
         flags.join(' '),
         entry.date.slice(0, 10),
+        entry.frameNumber ?? '',
       ]
         .map(csvCell)
         .join(','),
@@ -592,13 +617,15 @@ export function parseLibraryImportJson(rawText: string): LibraryEntry[] {
           ? entry.settings.gender
           : ('unknown' as const),
       eventPaths: entry.settings.eventPaths === true,
+      keepXxl: entry.settings.keepXxl === true,
     },
   }));
   if (!valid.length) throw new Error('No valid Pokémon library entries found in this file.');
   return valid;
 }
 
-export type LibrarySortOrder = 'flagged' | 'newest' | 'verdict' | 'special' | 'iv-desc' | 'species';
+export type LibrarySortOrder =
+  'flagged' | 'dex' | 'frame' | 'newest' | 'verdict' | 'special' | 'iv-desc' | 'species';
 
 export function hasSpecialLibraryFlags(entry: LibraryEntry, species?: Species): boolean {
   const sum = entry.ivs[0] + entry.ivs[1] + entry.ivs[2];
@@ -607,6 +634,7 @@ export function hasSpecialLibraryFlags(entry: LibraryEntry, species?: Species): 
     entry.flags.shiny ||
     entry.flags.costume ||
     entry.flags.maxBattle ||
+    entry.flags.xxl ||
     entry.flags.alreadyTraded ||
     entry.flags.rare ||
     entry.flags.sentimental ||
@@ -652,6 +680,32 @@ export function sortLibraryEntries(
       const pDiff = libraryEntryFlagPriority(a.entry, spA) - libraryEntryFlagPriority(b.entry, spB);
       if (pDiff !== 0) return pDiff;
       return a.idx - b.idx;
+    }
+    if (order === 'dex') {
+      const dexA = spA?.dex ?? Number.MAX_SAFE_INTEGER;
+      const dexB = spB?.dex ?? Number.MAX_SAFE_INTEGER;
+      if (dexA !== dexB) return dexA - dexB;
+      const nameA = spA?.name ?? a.entry.speciesId;
+      const nameB = spB?.name ?? b.entry.speciesId;
+      const nameCmp = nameA.localeCompare(nameB);
+      if (nameCmp !== 0) return nameCmp;
+      const ivDiff = ivSum(b.entry) - ivSum(a.entry);
+      return ivDiff !== 0 ? ivDiff : a.idx - b.idx;
+    }
+    if (order === 'frame') {
+      const hasFrameA =
+        typeof a.entry.frameNumber === 'number' || typeof a.entry.timestampSec === 'number';
+      const hasFrameB =
+        typeof b.entry.frameNumber === 'number' || typeof b.entry.timestampSec === 'number';
+      if (hasFrameA !== hasFrameB) return hasFrameA ? -1 : 1;
+      const frameA = a.entry.frameNumber ?? Number.MAX_SAFE_INTEGER;
+      const frameB = b.entry.frameNumber ?? Number.MAX_SAFE_INTEGER;
+      if (frameA !== frameB) return frameA - frameB;
+      const timeA = a.entry.timestampSec ?? Number.MAX_SAFE_INTEGER;
+      const timeB = b.entry.timestampSec ?? Number.MAX_SAFE_INTEGER;
+      if (timeA !== timeB) return timeA - timeB;
+      const dateCmp = a.entry.date.localeCompare(b.entry.date);
+      return dateCmp !== 0 ? dateCmp : a.idx - b.idx;
     }
     if (order === 'special') {
       const sA = hasSpecialLibraryFlags(a.entry, spA) ? 0 : 1;

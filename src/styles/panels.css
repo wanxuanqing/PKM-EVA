@@ -68,6 +68,28 @@
   align-items: center;
   text-decoration: underline;
 }
+.paper-accordion {
+  padding: 0 25px;
+}
+.paper-accordion > summary {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  text-decoration: none;
+  color: var(--green);
+}
+.paper-accordion > summary h2 {
+  margin: 0;
+}
+.paper-accordion[open] > summary .icon-chevron {
+  transform: rotate(180deg);
+}
+.paper-accordion-body {
+  padding-bottom: 20px;
+}
+.paper-accordion-body > p {
+  margin: 10px 0;
+}
 .definitions {
   margin: 0;
   display: grid;

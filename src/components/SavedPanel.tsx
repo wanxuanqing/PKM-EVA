@@ -18,7 +18,7 @@ import type { LibraryBackupMeta } from '../hooks/useSavedLibrary';
 import { copyGender } from '../lib/assessment';
 import { AppraisalScanner } from './AppraisalScanner';
 import { Icon } from './Icon';
-import { LibraryCard } from './library/LibraryCard';
+import { LibraryCard, type LibraryEntryFixPatch } from './library/LibraryCard';
 
 export type Saved = LibraryEntry;
 
@@ -27,6 +27,8 @@ type FilterTab = 'All' | 'Keep' | 'NeedsFix' | 'Trade' | 'Review' | 'Transfer' |
 const LIBRARY_SORT_STORAGE_KEY = 'pkm-eva:library-sort';
 const VALID_SORT_ORDERS = new Set<LibrarySortOrder>([
   'flagged',
+  'dex',
+  'frame',
   'newest',
   'verdict',
   'special',
@@ -123,6 +125,7 @@ export function SavedPanel({
   onRestoreBackup,
   onMarkBackedUp,
   onUndo,
+  onToggleKeepXxl,
   onNotify,
 }: {
   data: Catalog;
@@ -149,6 +152,7 @@ export function SavedPanel({
   ) => { added: number; skippedDuplicates: number; total: number };
   onMarkBackedUp: () => void;
   onUndo: () => void;
+  onToggleKeepXxl: (next: boolean) => void;
   onNotify: (message: string) => void;
 }) {
   const importRef = useRef<HTMLInputElement | null>(null);
@@ -198,8 +202,12 @@ export function SavedPanel({
         if (!evalItem?.roles.some((r) => r.role === roleFilter)) return false;
       }
       if (q) {
-        const name = (byId.get(entry.speciesId)?.name ?? entry.speciesId).toLowerCase();
-        if (!name.includes(q) && !entry.speciesId.toLowerCase().includes(q)) return false;
+        const sp = byId.get(entry.speciesId);
+        const name = (sp?.name ?? entry.speciesId).toLowerCase();
+        const dexQuery = q.replace(/^#/, '');
+        const matchesDex = sp ? String(sp.dex) === dexQuery : false;
+        if (!name.includes(q) && !entry.speciesId.toLowerCase().includes(q) && !matchesDex)
+          return false;
       }
       return true;
     });
@@ -269,6 +277,56 @@ export function SavedPanel({
     });
   }
 
+  function clearCoveredCp(entry: LibraryEntry) {
+    onUpdateEntry(entry.id, (current) => {
+      const remainingUncertain = (current.uncertainFields ?? []).filter(
+        (f) => f.toLowerCase() !== 'cp',
+      );
+      return {
+        ...current,
+        cp: null,
+        cpStatus: 'unverified',
+        cpReason: undefined,
+        suggestions: [],
+        uncertainFields: remainingUncertain.length ? remainingUncertain : undefined,
+        settings: {
+          ...current.settings,
+          currentLevel: undefined,
+        },
+      };
+    });
+    onNotify('Cleared covered CP warning and kept IVs.');
+  }
+
+  function saveInlineFix(entry: LibraryEntry, patch: LibraryEntryFixPatch) {
+    const species = byId.get(patch.speciesId) ?? null;
+    if (!species) return;
+    onUpdateEntry(entry.id, (current) => {
+      const next: LibraryEntry = {
+        ...current,
+        speciesId: species.id,
+        ivs: patch.ivs,
+        cp: patch.cp,
+        flags: {
+          ...current.flags,
+          ...patch.flags,
+        },
+        uncertainFields: undefined,
+        candidateIds:
+          current.candidateIds && current.candidateIds.includes(species.id)
+            ? current.candidateIds
+            : undefined,
+        settings: {
+          ...current.settings,
+          gender: copyGender(species, current.settings.gender),
+          currentLevel: patch.cp === null ? undefined : current.settings.currentLevel,
+        },
+      };
+      return revalidateEntryCp(next, species, data.cpm);
+    });
+    onNotify(`Updated ${species.name}.`);
+  }
+
   function setEntryTriage(entry: LibraryEntry, status: TriageStatus) {
     onUpdateEntry(entry.id, (current) => ({
       ...current,
@@ -293,9 +351,15 @@ export function SavedPanel({
       onNotify('Tag Pokémon as Transfer (or select entries) first to generate a GO search string.');
       return;
     }
-    const query = buildPokemonGoSearchString(pool, byId, 'transfer');
+    const query = buildPokemonGoSearchString(pool, byId, 'transfer', {
+      keepXxl: Boolean(settings.keepXxl),
+    });
     if (!query) {
-      onNotify('All chosen copies are protected (Shiny, Shadow, 4*, or Costume).');
+      onNotify(
+        settings.keepXxl
+          ? 'All chosen copies are protected (Shiny, Shadow, 4*, Costume, or XXL).'
+          : 'All chosen copies are protected (Shiny, Shadow, 4*, or Costume).',
+      );
       return;
     }
     try {
@@ -414,7 +478,7 @@ export function SavedPanel({
       ) : (
         <>
           <div
-            className={`library-backup-bar ${needsBackup ? 'needs-backup' : ''}`}
+            className={`library-backup-bar ${needsBackup ? 'needs-backup' : 'compact'}`}
             role="region"
             aria-label="Local library backup"
           >
@@ -422,10 +486,10 @@ export function SavedPanel({
               <strong>Local backup</strong>
               <span>
                 {!backupMeta.lastBackupAt
-                  ? `${saved.length} Pokémon stored only in this browser. Save a backup file to reload anytime.`
+                  ? `${saved.length} Pokémon stored only on this device.`
                   : backupMeta.unsavedChanges > 0
-                    ? `${backupMeta.unsavedChanges} change${backupMeta.unsavedChanges === 1 ? '' : 's'} since last backup (${formatBackupDate(backupMeta.lastBackupAt)}).`
-                    : `Saved ${formatBackupDate(backupMeta.lastBackupAt)} (${saved.length} Pokémon).`}
+                    ? `${backupMeta.unsavedChanges} unsaved ${backupMeta.unsavedChanges === 1 ? 'change' : 'changes'} (last backup ${formatBackupDate(backupMeta.lastBackupAt)}).`
+                    : `Backed up ${formatBackupDate(backupMeta.lastBackupAt)} · ${saved.length} Pokémon.`}
               </span>
             </div>
             <div className="library-backup-actions">
@@ -493,17 +557,19 @@ export function SavedPanel({
                   ['Transfer', 'Transfer'],
                   ['Outranked', 'Outranked'],
                 ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={filter === key}
-                  className={filter === key ? 'active' : ''}
-                  onClick={() => setFilter(key)}
-                >
-                  {label} <span>{tabCounts[key]}</span>
-                </button>
-              ))}
+              )
+                .filter(([key]) => key === 'All' || filter === key || tabCounts[key] > 0)
+                .map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={filter === key}
+                    className={filter === key ? 'active' : ''}
+                    onClick={() => setFilter(key)}
+                  >
+                    {label} <span>{tabCounts[key]}</span>
+                  </button>
+                ))}
             </div>
 
             <div className="library-search-row">
@@ -514,7 +580,7 @@ export function SavedPanel({
                 id="library-search"
                 type="search"
                 value={search}
-                placeholder="Search species in library…"
+                placeholder="Search species or # in library…"
                 onChange={(e) => setSearch(e.target.value)}
               />
               <label className="sr-only" htmlFor="library-role">
@@ -541,13 +607,29 @@ export function SavedPanel({
                 value={sortOrder}
                 onChange={(e) => handleSortChange(e.target.value as LibrarySortOrder)}
               >
-                <option value="flagged">Sort: Flagged first</option>
-                <option value="newest">Sort: Newest first</option>
-                <option value="verdict">Sort: Keep / Verdict</option>
-                <option value="special">Sort: Special flags</option>
-                <option value="iv-desc">Sort: Highest IV%</option>
-                <option value="species">Sort: Species A–Z</option>
+                <option value="flagged">Flagged first</option>
+                <option value="dex">Pokémon #</option>
+                <option value="frame">Frame #</option>
+                <option value="newest">Newest</option>
+                <option value="verdict">Verdict</option>
+                <option value="special">Special flags</option>
+                <option value="iv-desc">Highest IV%</option>
+                <option value="species">A–Z</option>
               </select>
+            </div>
+
+            <div className="library-pref-row">
+              <label className="library-xxl-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.keepXxl)}
+                  onChange={(e) => onToggleKeepXxl(e.target.checked)}
+                />
+                <span>
+                  Keep XXL
+                  <small>Showcase keep · skip Outranked</small>
+                </span>
+              </label>
             </div>
 
             <div className="library-actions-bar">
@@ -575,7 +657,7 @@ export function SavedPanel({
                   className="library-btn"
                   onClick={() => void copyTransferSearch()}
                 >
-                  Copy GO Transfer Search
+                  Copy GO Search
                 </button>
                 <button
                   type="button"
@@ -623,13 +705,17 @@ export function SavedPanel({
                   key={s.id}
                   entry={s}
                   species={byId.get(s.speciesId)}
+                  speciesList={data.species}
                   byId={byId}
+                  catalogVersion={data.version}
                   evalItem={evaluated.get(s.id)}
                   comp={comparisons.get(s.id)}
                   isSelected={activeSelected.has(s.id)}
                   onToggleSelect={toggleSelect}
                   onSwitchForm={switchEntryForm}
                   onApplySuggestion={applyInlineSuggestion}
+                  onClearCoveredCp={clearCoveredCp}
+                  onSaveFix={saveInlineFix}
                   onSetTriage={setEntryTriage}
                   onOpen={onOpen}
                   onRemove={onRemove}

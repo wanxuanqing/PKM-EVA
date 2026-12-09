@@ -46,6 +46,9 @@ export function ScanReviewCard({
           <span className="eyebrow">
             SCAN REVIEW
             {scannedItems.length > 1 ? ` · ${activeIndex + 1} OF ${scannedItems.length}` : ''}
+            {activeItem.frame.frameNumber !== undefined
+              ? ` · FRAME #${activeItem.frame.frameNumber}`
+              : ''}
             {activeItem.frame.timestampSec !== undefined
               ? ` · ${formatTimestamp(activeItem.frame.timestampSec)}`
               : ''}
@@ -79,11 +82,6 @@ export function ScanReviewCard({
                 {activeItem.verification.inferredLevel}
               </span>
             )}
-            {activeItem.reading.readable &&
-              activeItem.verification.cpUncertain &&
-              activeItem.verification.reason && (
-                <p className="inline-warning">{activeItem.verification.reason}</p>
-              )}
 
             {activeItem.reading.readable && activeItem.verification.status === 'mismatch' && (
               <span className="scan-badge mismatch">
@@ -111,6 +109,7 @@ export function ScanReviewCard({
             {activeItem.reading.isShiny && <span className="scan-flag">Shiny</span>}
             {activeItem.reading.isCostume && <span className="scan-flag">Costume</span>}
             {activeItem.reading.isMaxBattle && <span className="scan-flag">Max</span>}
+            {activeItem.reading.isXxl && <span className="scan-flag">XXL</span>}
             {activeItem.reading.isTraded && <span className="scan-flag">Traded</span>}
           </div>
         </div>
