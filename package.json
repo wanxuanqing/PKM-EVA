@@ -29,7 +29,7 @@
     "max:support:update": "node scripts/update-max-support.mjs && node scripts/update-data.mjs --offline"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.8.0",
     "express": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
