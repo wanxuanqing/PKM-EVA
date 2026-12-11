@@ -45,7 +45,7 @@
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
     "oxlint": "^1.96.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
