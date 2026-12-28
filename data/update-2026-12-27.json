@@ -1,0 +1,1889 @@
+{
+  "dateLocal": "2026-12-27",
+  "timezone": "America/Los_Angeles",
+  "before": "2026-11-29-429d29362e68",
+  "after": "2026-12-28-a0d060086b70",
+  "counts": {
+    "before": 1638,
+    "after": 1640,
+    "dexBefore": 953,
+    "dexAfter": 953,
+    "originalCsv": 1608
+  },
+  "added": [
+    {
+      "id": "froslass_mega",
+      "name": "Froslass (Mega)",
+      "dex": 478,
+      "stats": {
+        "atk": 289,
+        "def": 194,
+        "hp": 172
+      },
+      "types": ["ice", "ghost"],
+      "rankings": {},
+      "notes": [
+        "Supplemental source-backed form or evolution stage absent from the original CSV; its release status is not inferred from simulator flags."
+      ],
+      "evolutions": [],
+      "raid": []
+    },
+    {
+      "id": "pyukumuku",
+      "name": "Pyukumuku",
+      "dex": 771,
+      "stats": {
+        "atk": 97,
+        "def": 224,
+        "hp": 146
+      },
+      "types": ["water"],
+      "rankings": {
+        "GL": {
+          "rank": 58,
+          "score": 89.6,
+          "moves": [
+            {
+              "name": "Soak",
+              "elite": false,
+              "legacy": false
+            },
+            {
+              "name": "Mirror Coat",
+              "elite": false,
+              "legacy": false
+            }
+          ],
+          "source": "pvpoke"
+        }
+      },
+      "notes": [
+        "Supplemental source-backed form or evolution stage absent from the original CSV; its release status is not inferred from simulator flags."
+      ],
+      "evolutions": [],
+      "raid": []
+    }
+  ],
+  "removed": [],
+  "pvp": {
+    "GL": {
+      "before": 100,
+      "after": 100,
+      "entered": [
+        {
+          "id": "lopunny",
+          "name": "Lopunny",
+          "rank": 9
+        },
+        {
+          "id": "toxapex",
+          "name": "Toxapex",
+          "rank": 23
+        },
+        {
+          "id": "machamp_shadow",
+          "name": "Machamp (Shadow)",
+          "rank": 36
+        },
+        {
+          "id": "pyukumuku",
+          "name": "Pyukumuku",
+          "rank": 58
+        },
+        {
+          "id": "cradily_shadow",
+          "name": "Cradily (Shadow)",
+          "rank": 62
+        },
+        {
+          "id": "muk_alolan",
+          "name": "Muk (Alolan)",
+          "rank": 76
+        },
+        {
+          "id": "machamp",
+          "name": "Machamp",
+          "rank": 81
+        },
+        {
+          "id": "gligar",
+          "name": "Gligar",
+          "rank": 86
+        },
+        {
+          "id": "muk_alolan_shadow",
+          "name": "Muk (Alolan) (Shadow)",
+          "rank": 90
+        },
+        {
+          "id": "flamigo",
+          "name": "Flamigo",
+          "rank": 91
+        },
+        {
+          "id": "aromatisse",
+          "name": "Aromatisse",
+          "rank": 92
+        },
+        {
+          "id": "dusknoir",
+          "name": "Dusknoir",
+          "rank": 95
+        },
+        {
+          "id": "castform_sunny",
+          "name": "Castform (Sunny)",
+          "rank": 98
+        }
+      ],
+      "left": [
+        {
+          "id": "carbink",
+          "name": "Carbink",
+          "previousRank": 32
+        },
+        {
+          "id": "talonflame",
+          "name": "Talonflame",
+          "previousRank": 84
+        },
+        {
+          "id": "grumpig",
+          "name": "Grumpig",
+          "previousRank": 85
+        },
+        {
+          "id": "steelix_shadow",
+          "name": "Steelix (Shadow)",
+          "previousRank": 88
+        },
+        {
+          "id": "regidrago",
+          "name": "Regidrago",
+          "previousRank": 92
+        },
+        {
+          "id": "spidops",
+          "name": "Spidops",
+          "previousRank": 93
+        },
+        {
+          "id": "gourgeist_average",
+          "name": "Gourgeist (Average)",
+          "previousRank": 94
+        },
+        {
+          "id": "oranguru",
+          "name": "Oranguru",
+          "previousRank": 95
+        },
+        {
+          "id": "registeel",
+          "name": "Registeel",
+          "previousRank": 96
+        },
+        {
+          "id": "drapion_shadow",
+          "name": "Drapion (Shadow)",
+          "previousRank": 97
+        },
+        {
+          "id": "gourgeist_small",
+          "name": "Gourgeist (Small)",
+          "previousRank": 98
+        },
+        {
+          "id": "talonflame_shadow",
+          "name": "Talonflame (Shadow)",
+          "previousRank": 99
+        },
+        {
+          "id": "jumpluff_shadow",
+          "name": "Jumpluff (Shadow)",
+          "previousRank": 100
+        }
+      ],
+      "rankChangesInCurrentTop100": [
+        {
+          "id": "aegislash_shield",
+          "name": "Aegislash (Shield)",
+          "before": 76,
+          "after": 88
+        },
+        {
+          "id": "altaria",
+          "name": "Altaria",
+          "before": 2,
+          "after": 8
+        },
+        {
+          "id": "altaria_shadow",
+          "name": "Altaria (Shadow)",
+          "before": 7,
+          "after": 24
+        },
+        {
+          "id": "annihilape",
+          "name": "Annihilape",
+          "before": 23,
+          "after": 50
+        },
+        {
+          "id": "araquanid",
+          "name": "Araquanid",
+          "before": 19,
+          "after": 32
+        },
+        {
+          "id": "araquanid_shadow",
+          "name": "Araquanid (Shadow)",
+          "before": 41,
+          "after": 44
+        },
+        {
+          "id": "azumarill",
+          "name": "Azumarill",
+          "before": 29,
+          "after": 39
+        },
+        {
+          "id": "blastoise",
+          "name": "Blastoise",
+          "before": 55,
+          "after": 59
+        },
+        {
+          "id": "charjabug",
+          "name": "Charjabug",
+          "before": 44,
+          "after": 40
+        },
+        {
+          "id": "charjabug_shadow",
+          "name": "Charjabug (Shadow)",
+          "before": 50,
+          "after": 47
+        },
+        {
+          "id": "clefable",
+          "name": "Clefable",
+          "before": 90,
+          "after": 7
+        },
+        {
+          "id": "clodsire",
+          "name": "Clodsire",
+          "before": 16,
+          "after": 12
+        },
+        {
+          "id": "corsola_galarian",
+          "name": "Corsola (Galarian)",
+          "before": 9,
+          "after": 11
+        },
+        {
+          "id": "corviknight",
+          "name": "Corviknight",
+          "before": 8,
+          "after": 13
+        },
+        {
+          "id": "corviknight_shadow",
+          "name": "Corviknight (Shadow)",
+          "before": 13,
+          "after": 16
+        },
+        {
+          "id": "cradily",
+          "name": "Cradily",
+          "before": 62,
+          "after": 51
+        },
+        {
+          "id": "cramorant",
+          "name": "Cramorant",
+          "before": 5,
+          "after": 3
+        },
+        {
+          "id": "deoxys_defense",
+          "name": "Deoxys (Defense)",
+          "before": 37,
+          "after": 45
+        },
+        {
+          "id": "dewgong",
+          "name": "Dewgong",
+          "before": 69,
+          "after": 89
+        },
+        {
+          "id": "diggersby",
+          "name": "Diggersby",
+          "before": 72,
+          "after": 67
+        },
+        {
+          "id": "dondozo",
+          "name": "Dondozo",
+          "before": 46,
+          "after": 48
+        },
+        {
+          "id": "doublade",
+          "name": "Doublade",
+          "before": 77,
+          "after": 83
+        },
+        {
+          "id": "dragonair",
+          "name": "Dragonair",
+          "before": 81,
+          "after": 94
+        },
+        {
+          "id": "dragonair_shadow",
+          "name": "Dragonair (Shadow)",
+          "before": 59,
+          "after": 68
+        },
+        {
+          "id": "dunsparce",
+          "name": "Dunsparce",
+          "before": 20,
+          "after": 34
+        },
+        {
+          "id": "dusclops",
+          "name": "Dusclops",
+          "before": 78,
+          "after": 84
+        },
+        {
+          "id": "dusclops_shadow",
+          "name": "Dusclops (Shadow)",
+          "before": 67,
+          "after": 69
+        },
+        {
+          "id": "dusknoir_shadow",
+          "name": "Dusknoir (Shadow)",
+          "before": 83,
+          "after": 82
+        },
+        {
+          "id": "electrode_hisuian",
+          "name": "Electrode (Hisuian)",
+          "before": 30,
+          "after": 41
+        },
+        {
+          "id": "empoleon_shadow",
+          "name": "Empoleon (Shadow)",
+          "before": 34,
+          "after": 35
+        },
+        {
+          "id": "fearow",
+          "name": "Fearow",
+          "before": 27,
+          "after": 28
+        },
+        {
+          "id": "feraligatr",
+          "name": "Feraligatr",
+          "before": 45,
+          "after": 42
+        },
+        {
+          "id": "feraligatr_shadow",
+          "name": "Feraligatr (Shadow)",
+          "before": 56,
+          "after": 65
+        },
+        {
+          "id": "forretress",
+          "name": "Forretress",
+          "before": 65,
+          "after": 85
+        },
+        {
+          "id": "forretress_shadow",
+          "name": "Forretress (Shadow)",
+          "before": 52,
+          "after": 75
+        },
+        {
+          "id": "furret",
+          "name": "Furret",
+          "before": 47,
+          "after": 52
+        },
+        {
+          "id": "gourgeist_large",
+          "name": "Gourgeist (Large)",
+          "before": 86,
+          "after": 99
+        },
+        {
+          "id": "gourgeist_super",
+          "name": "Gourgeist (Super)",
+          "before": 91,
+          "after": 100
+        },
+        {
+          "id": "guzzlord",
+          "name": "Guzzlord",
+          "before": 42,
+          "after": 21
+        },
+        {
+          "id": "hippowdon",
+          "name": "Hippowdon",
+          "before": 48,
+          "after": 55
+        },
+        {
+          "id": "hippowdon_shadow",
+          "name": "Hippowdon (Shadow)",
+          "before": 60,
+          "after": 63
+        },
+        {
+          "id": "hydreigon",
+          "name": "Hydreigon",
+          "before": 70,
+          "after": 57
+        },
+        {
+          "id": "jellicent",
+          "name": "Jellicent",
+          "before": 21,
+          "after": 22
+        },
+        {
+          "id": "jumpluff",
+          "name": "Jumpluff",
+          "before": 57,
+          "after": 70
+        },
+        {
+          "id": "kingdra",
+          "name": "Kingdra",
+          "before": 51,
+          "after": 60
+        },
+        {
+          "id": "kingdra_shadow",
+          "name": "Kingdra (Shadow)",
+          "before": 58,
+          "after": 61
+        },
+        {
+          "id": "lapras",
+          "name": "Lapras",
+          "before": 43,
+          "after": 53
+        },
+        {
+          "id": "lapras_shadow",
+          "name": "Lapras (Shadow)",
+          "before": 63,
+          "after": 74
+        },
+        {
+          "id": "malamar",
+          "name": "Malamar",
+          "before": 38,
+          "after": 46
+        },
+        {
+          "id": "malamar_shadow",
+          "name": "Malamar (Shadow)",
+          "before": 39,
+          "after": 37
+        },
+        {
+          "id": "mandibuzz",
+          "name": "Mandibuzz",
+          "before": 53,
+          "after": 71
+        },
+        {
+          "id": "mantine",
+          "name": "Mantine",
+          "before": 35,
+          "after": 49
+        },
+        {
+          "id": "marowak",
+          "name": "Marowak",
+          "before": 24,
+          "after": 18
+        },
+        {
+          "id": "marowak_shadow",
+          "name": "Marowak (Shadow)",
+          "before": 79,
+          "after": 19
+        },
+        {
+          "id": "medicham",
+          "name": "Medicham",
+          "before": 49,
+          "after": 56
+        },
+        {
+          "id": "mimikyu",
+          "name": "Mimikyu",
+          "before": 4,
+          "after": 2
+        },
+        {
+          "id": "moltres_galarian",
+          "name": "Moltres (Galarian)",
+          "before": 71,
+          "after": 87
+        },
+        {
+          "id": "morpeko_full_belly",
+          "name": "Morpeko (Full Belly)",
+          "before": 54,
+          "after": 79
+        },
+        {
+          "id": "ninetales",
+          "name": "Ninetales",
+          "before": 14,
+          "after": 29
+        },
+        {
+          "id": "ninetales_alolan",
+          "name": "Ninetales (Alolan)",
+          "before": 66,
+          "after": 80
+        },
+        {
+          "id": "ninetales_alolan_shadow",
+          "name": "Ninetales (Alolan) (Shadow)",
+          "before": 73,
+          "after": 77
+        },
+        {
+          "id": "ninetales_shadow",
+          "name": "Ninetales (Shadow)",
+          "before": 3,
+          "after": 6
+        },
+        {
+          "id": "pachirisu",
+          "name": "Pachirisu",
+          "before": 68,
+          "after": 93
+        },
+        {
+          "id": "quagsire",
+          "name": "Quagsire",
+          "before": 12,
+          "after": 5
+        },
+        {
+          "id": "quagsire_shadow",
+          "name": "Quagsire (Shadow)",
+          "before": 11,
+          "after": 4
+        },
+        {
+          "id": "rillaboom",
+          "name": "Rillaboom",
+          "before": 28,
+          "after": 26
+        },
+        {
+          "id": "sableye",
+          "name": "Sableye",
+          "before": 40,
+          "after": 43
+        },
+        {
+          "id": "sableye_shadow",
+          "name": "Sableye (Shadow)",
+          "before": 17,
+          "after": 25
+        },
+        {
+          "id": "seismitoad",
+          "name": "Seismitoad",
+          "before": 80,
+          "after": 66
+        },
+        {
+          "id": "shelgon_shadow",
+          "name": "Shelgon (Shadow)",
+          "before": 87,
+          "after": 97
+        },
+        {
+          "id": "snorlax_shadow",
+          "name": "Snorlax (Shadow)",
+          "before": 61,
+          "after": 64
+        },
+        {
+          "id": "stunfisk",
+          "name": "Stunfisk",
+          "before": 22,
+          "after": 27
+        },
+        {
+          "id": "stunfisk_galarian",
+          "name": "Stunfisk (Galarian)",
+          "before": 89,
+          "after": 30
+        },
+        {
+          "id": "swampert",
+          "name": "Swampert",
+          "before": 74,
+          "after": 72
+        },
+        {
+          "id": "swampert_shadow",
+          "name": "Swampert (Shadow)",
+          "before": 75,
+          "after": 78
+        },
+        {
+          "id": "thievul",
+          "name": "Thievul",
+          "before": 18,
+          "after": 54
+        },
+        {
+          "id": "tinkaton",
+          "name": "Tinkaton",
+          "before": 6,
+          "after": 20
+        },
+        {
+          "id": "turtonator",
+          "name": "Turtonator",
+          "before": 64,
+          "after": 73
+        },
+        {
+          "id": "umbreon",
+          "name": "Umbreon",
+          "before": 25,
+          "after": 38
+        },
+        {
+          "id": "ursaluna_shadow",
+          "name": "Ursaluna (Shadow)",
+          "before": 82,
+          "after": 96
+        },
+        {
+          "id": "vigoroth",
+          "name": "Vigoroth",
+          "before": 26,
+          "after": 14
+        },
+        {
+          "id": "vigoroth_shadow",
+          "name": "Vigoroth (Shadow)",
+          "before": 36,
+          "after": 17
+        }
+      ],
+      "moveChangesInCurrentTop100": []
+    },
+    "UL": {
+      "before": 100,
+      "after": 100,
+      "entered": [
+        {
+          "id": "greninja_shadow",
+          "name": "Greninja (Shadow)",
+          "rank": 26
+        },
+        {
+          "id": "typhlosion",
+          "name": "Typhlosion",
+          "rank": 33
+        },
+        {
+          "id": "typhlosion_shadow",
+          "name": "Typhlosion (Shadow)",
+          "rank": 42
+        },
+        {
+          "id": "greninja",
+          "name": "Greninja",
+          "rank": 46
+        },
+        {
+          "id": "weezing_galarian",
+          "name": "Weezing (Galarian)",
+          "rank": 55
+        },
+        {
+          "id": "hydreigon",
+          "name": "Hydreigon",
+          "rank": 68
+        },
+        {
+          "id": "weezing_galarian_shadow",
+          "name": "Weezing (Galarian) (Shadow)",
+          "rank": 69
+        },
+        {
+          "id": "palossand",
+          "name": "Palossand",
+          "rank": 75
+        },
+        {
+          "id": "stunfisk_galarian",
+          "name": "Stunfisk (Galarian)",
+          "rank": 82
+        },
+        {
+          "id": "coalossal",
+          "name": "Coalossal",
+          "rank": 87
+        },
+        {
+          "id": "cofagrigus_shadow",
+          "name": "Cofagrigus (Shadow)",
+          "rank": 90
+        },
+        {
+          "id": "hippowdon",
+          "name": "Hippowdon",
+          "rank": 91
+        },
+        {
+          "id": "starmie_shadow",
+          "name": "Starmie (Shadow)",
+          "rank": 98
+        },
+        {
+          "id": "articuno_shadow",
+          "name": "Articuno (Shadow)",
+          "rank": 99
+        }
+      ],
+      "left": [
+        {
+          "id": "miltank",
+          "name": "Miltank",
+          "previousRank": 68
+        },
+        {
+          "id": "tentacruel",
+          "name": "Tentacruel",
+          "previousRank": 83
+        },
+        {
+          "id": "zapdos",
+          "name": "Zapdos",
+          "previousRank": 84
+        },
+        {
+          "id": "doublade",
+          "name": "Doublade",
+          "previousRank": 85
+        },
+        {
+          "id": "orthworm",
+          "name": "Orthworm",
+          "previousRank": 88
+        },
+        {
+          "id": "blastoise_shadow",
+          "name": "Blastoise (Shadow)",
+          "previousRank": 90
+        },
+        {
+          "id": "kyurem",
+          "name": "Kyurem",
+          "previousRank": 91
+        },
+        {
+          "id": "swampert_shadow",
+          "name": "Swampert (Shadow)",
+          "previousRank": 93
+        },
+        {
+          "id": "tentacruel_shadow",
+          "name": "Tentacruel (Shadow)",
+          "previousRank": 94
+        },
+        {
+          "id": "drapion",
+          "name": "Drapion",
+          "previousRank": 95
+        },
+        {
+          "id": "charizard",
+          "name": "Charizard",
+          "previousRank": 96
+        },
+        {
+          "id": "kingambit",
+          "name": "Kingambit",
+          "previousRank": 98
+        },
+        {
+          "id": "raikou_shadow",
+          "name": "Raikou (Shadow)",
+          "previousRank": 99
+        },
+        {
+          "id": "sylveon",
+          "name": "Sylveon",
+          "previousRank": 100
+        }
+      ],
+      "rankChangesInCurrentTop100": [
+        {
+          "id": "ampharos",
+          "name": "Ampharos",
+          "before": 50,
+          "after": 22
+        },
+        {
+          "id": "ampharos_shadow",
+          "name": "Ampharos (Shadow)",
+          "before": 53,
+          "after": 23
+        },
+        {
+          "id": "annihilape_shadow",
+          "name": "Annihilape (Shadow)",
+          "before": 73,
+          "after": 84
+        },
+        {
+          "id": "aromatisse",
+          "name": "Aromatisse",
+          "before": 76,
+          "after": 77
+        },
+        {
+          "id": "articuno",
+          "name": "Articuno",
+          "before": 77,
+          "after": 78
+        },
+        {
+          "id": "bellibolt",
+          "name": "Bellibolt",
+          "before": 57,
+          "after": 72
+        },
+        {
+          "id": "blastoise",
+          "name": "Blastoise",
+          "before": 35,
+          "after": 60
+        },
+        {
+          "id": "bombirdier",
+          "name": "Bombirdier",
+          "before": 74,
+          "after": 85
+        },
+        {
+          "id": "clefable",
+          "name": "Clefable",
+          "before": 36,
+          "after": 3
+        },
+        {
+          "id": "cofagrigus",
+          "name": "Cofagrigus",
+          "before": 82,
+          "after": 100
+        },
+        {
+          "id": "corviknight_shadow",
+          "name": "Corviknight (Shadow)",
+          "before": 4,
+          "after": 5
+        },
+        {
+          "id": "cradily",
+          "name": "Cradily",
+          "before": 81,
+          "after": 73
+        },
+        {
+          "id": "cradily_shadow",
+          "name": "Cradily (Shadow)",
+          "before": 54,
+          "after": 63
+        },
+        {
+          "id": "cramorant",
+          "name": "Cramorant",
+          "before": 19,
+          "after": 24
+        },
+        {
+          "id": "cresselia",
+          "name": "Cresselia",
+          "before": 33,
+          "after": 39
+        },
+        {
+          "id": "cresselia_shadow",
+          "name": "Cresselia (Shadow)",
+          "before": 46,
+          "after": 58
+        },
+        {
+          "id": "crustle",
+          "name": "Crustle",
+          "before": 86,
+          "after": 89
+        },
+        {
+          "id": "deoxys_defense",
+          "name": "Deoxys (Defense)",
+          "before": 40,
+          "after": 50
+        },
+        {
+          "id": "dondozo",
+          "name": "Dondozo",
+          "before": 27,
+          "after": 38
+        },
+        {
+          "id": "dusknoir",
+          "name": "Dusknoir",
+          "before": 22,
+          "after": 29
+        },
+        {
+          "id": "dusknoir_shadow",
+          "name": "Dusknoir (Shadow)",
+          "before": 25,
+          "after": 35
+        },
+        {
+          "id": "empoleon",
+          "name": "Empoleon",
+          "before": 10,
+          "after": 13
+        },
+        {
+          "id": "empoleon_shadow",
+          "name": "Empoleon (Shadow)",
+          "before": 11,
+          "after": 15
+        },
+        {
+          "id": "feraligatr",
+          "name": "Feraligatr",
+          "before": 15,
+          "after": 11
+        },
+        {
+          "id": "feraligatr_shadow",
+          "name": "Feraligatr (Shadow)",
+          "before": 14,
+          "after": 8
+        },
+        {
+          "id": "florges",
+          "name": "Florges",
+          "before": 8,
+          "after": 6
+        },
+        {
+          "id": "forretress",
+          "name": "Forretress",
+          "before": 32,
+          "after": 48
+        },
+        {
+          "id": "forretress_shadow",
+          "name": "Forretress (Shadow)",
+          "before": 44,
+          "after": 67
+        },
+        {
+          "id": "giratina_altered",
+          "name": "Giratina (Altered)",
+          "before": 16,
+          "after": 12
+        },
+        {
+          "id": "giratina_altered_shadow",
+          "name": "Giratina (Altered) (Shadow)",
+          "before": 28,
+          "after": 45
+        },
+        {
+          "id": "golisopod",
+          "name": "Golisopod",
+          "before": 70,
+          "after": 93
+        },
+        {
+          "id": "golisopod_shadow",
+          "name": "Golisopod (Shadow)",
+          "before": 58,
+          "after": 88
+        },
+        {
+          "id": "guzzlord",
+          "name": "Guzzlord",
+          "before": 18,
+          "after": 16
+        },
+        {
+          "id": "gyarados",
+          "name": "Gyarados",
+          "before": 78,
+          "after": 94
+        },
+        {
+          "id": "gyarados_shadow",
+          "name": "Gyarados (Shadow)",
+          "before": 66,
+          "after": 96
+        },
+        {
+          "id": "hydreigon_shadow",
+          "name": "Hydreigon (Shadow)",
+          "before": 97,
+          "after": 36
+        },
+        {
+          "id": "jellicent",
+          "name": "Jellicent",
+          "before": 17,
+          "after": 20
+        },
+        {
+          "id": "kingdra",
+          "name": "Kingdra",
+          "before": 62,
+          "after": 76
+        },
+        {
+          "id": "kingdra_shadow",
+          "name": "Kingdra (Shadow)",
+          "before": 67,
+          "after": 80
+        },
+        {
+          "id": "kommo_o",
+          "name": "Kommo-o",
+          "before": 87,
+          "after": 97
+        },
+        {
+          "id": "lapras",
+          "name": "Lapras",
+          "before": 21,
+          "after": 30
+        },
+        {
+          "id": "lapras_shadow",
+          "name": "Lapras (Shadow)",
+          "before": 23,
+          "after": 32
+        },
+        {
+          "id": "malamar",
+          "name": "Malamar",
+          "before": 60,
+          "after": 81
+        },
+        {
+          "id": "malamar_shadow",
+          "name": "Malamar (Shadow)",
+          "before": 51,
+          "after": 70
+        },
+        {
+          "id": "melmetal",
+          "name": "Melmetal",
+          "before": 12,
+          "after": 27
+        },
+        {
+          "id": "milotic",
+          "name": "Milotic",
+          "before": 79,
+          "after": 86
+        },
+        {
+          "id": "milotic_shadow",
+          "name": "Milotic (Shadow)",
+          "before": 63,
+          "after": 74
+        },
+        {
+          "id": "mimikyu",
+          "name": "Mimikyu",
+          "before": 7,
+          "after": 9
+        },
+        {
+          "id": "moltres_galarian",
+          "name": "Moltres (Galarian)",
+          "before": 9,
+          "after": 17
+        },
+        {
+          "id": "muk_alolan",
+          "name": "Muk (Alolan)",
+          "before": 37,
+          "after": 10
+        },
+        {
+          "id": "muk_alolan_shadow",
+          "name": "Muk (Alolan) (Shadow)",
+          "before": 69,
+          "after": 40
+        },
+        {
+          "id": "ninetales",
+          "name": "Ninetales",
+          "before": 38,
+          "after": 47
+        },
+        {
+          "id": "ninetales_alolan",
+          "name": "Ninetales (Alolan)",
+          "before": 24,
+          "after": 28
+        },
+        {
+          "id": "ninetales_alolan_shadow",
+          "name": "Ninetales (Alolan) (Shadow)",
+          "before": 30,
+          "after": 37
+        },
+        {
+          "id": "ninetales_shadow",
+          "name": "Ninetales (Shadow)",
+          "before": 71,
+          "after": 64
+        },
+        {
+          "id": "oinkologne_female",
+          "name": "Oinkologne (Female)",
+          "before": 80,
+          "after": 71
+        },
+        {
+          "id": "oranguru",
+          "name": "Oranguru",
+          "before": 64,
+          "after": 52
+        },
+        {
+          "id": "piloswine_shadow",
+          "name": "Piloswine (Shadow)",
+          "before": 89,
+          "after": 95
+        },
+        {
+          "id": "primarina",
+          "name": "Primarina",
+          "before": 55,
+          "after": 61
+        },
+        {
+          "id": "regidrago",
+          "name": "Regidrago",
+          "before": 29,
+          "after": 43
+        },
+        {
+          "id": "registeel",
+          "name": "Registeel",
+          "before": 31,
+          "after": 44
+        },
+        {
+          "id": "rillaboom",
+          "name": "Rillaboom",
+          "before": 26,
+          "after": 25
+        },
+        {
+          "id": "runerigus",
+          "name": "Runerigus",
+          "before": 41,
+          "after": 53
+        },
+        {
+          "id": "samurott",
+          "name": "Samurott",
+          "before": 72,
+          "after": 79
+        },
+        {
+          "id": "seaking",
+          "name": "Seaking",
+          "before": 48,
+          "after": 66
+        },
+        {
+          "id": "seismitoad",
+          "name": "Seismitoad",
+          "before": 65,
+          "after": 14
+        },
+        {
+          "id": "skeledirge",
+          "name": "Skeledirge",
+          "before": 20,
+          "after": 19
+        },
+        {
+          "id": "snorlax",
+          "name": "Snorlax",
+          "before": 13,
+          "after": 21
+        },
+        {
+          "id": "snorlax_shadow",
+          "name": "Snorlax (Shadow)",
+          "before": 3,
+          "after": 18
+        },
+        {
+          "id": "steelix",
+          "name": "Steelix",
+          "before": 45,
+          "after": 57
+        },
+        {
+          "id": "steelix_shadow",
+          "name": "Steelix (Shadow)",
+          "before": 47,
+          "after": 59
+        },
+        {
+          "id": "swampert",
+          "name": "Swampert",
+          "before": 61,
+          "after": 49
+        },
+        {
+          "id": "talonflame",
+          "name": "Talonflame",
+          "before": 34,
+          "after": 41
+        },
+        {
+          "id": "talonflame_shadow",
+          "name": "Talonflame (Shadow)",
+          "before": 52,
+          "after": 51
+        },
+        {
+          "id": "togekiss",
+          "name": "Togekiss",
+          "before": 59,
+          "after": 83
+        },
+        {
+          "id": "toucannon",
+          "name": "Toucannon",
+          "before": 42,
+          "after": 54
+        },
+        {
+          "id": "toucannon_shadow",
+          "name": "Toucannon (Shadow)",
+          "before": 49,
+          "after": 65
+        },
+        {
+          "id": "turtonator",
+          "name": "Turtonator",
+          "before": 75,
+          "after": 62
+        },
+        {
+          "id": "virizion",
+          "name": "Virizion",
+          "before": 6,
+          "after": 7
+        },
+        {
+          "id": "walrein",
+          "name": "Walrein",
+          "before": 43,
+          "after": 34
+        },
+        {
+          "id": "walrein_shadow",
+          "name": "Walrein (Shadow)",
+          "before": 39,
+          "after": 31
+        },
+        {
+          "id": "zygarde_complete",
+          "name": "Zygarde (Complete Forme)",
+          "before": 5,
+          "after": 4
+        }
+      ],
+      "moveChangesInCurrentTop100": []
+    },
+    "ML": {
+      "before": 100,
+      "after": 100,
+      "entered": [
+        {
+          "id": "articuno_shadow",
+          "name": "Articuno (Shadow)",
+          "rank": 97
+        },
+        {
+          "id": "snorlax",
+          "name": "Snorlax",
+          "rank": 99
+        }
+      ],
+      "left": [
+        {
+          "id": "mewtwo_shadow",
+          "name": "Mewtwo (Shadow)",
+          "previousRank": 50
+        },
+        {
+          "id": "mewtwo",
+          "name": "Mewtwo",
+          "previousRank": 69
+        }
+      ],
+      "rankChangesInCurrentTop100": [
+        {
+          "id": "annihilape",
+          "name": "Annihilape",
+          "before": 99,
+          "after": 98
+        },
+        {
+          "id": "annihilape_shadow",
+          "name": "Annihilape (Shadow)",
+          "before": 94,
+          "after": 93
+        },
+        {
+          "id": "conkeldurr_shadow",
+          "name": "Conkeldurr (Shadow)",
+          "before": 64,
+          "after": 58
+        },
+        {
+          "id": "darkrai_shadow",
+          "name": "Darkrai (Shadow)",
+          "before": 72,
+          "after": 75
+        },
+        {
+          "id": "dialga",
+          "name": "Dialga",
+          "before": 51,
+          "after": 54
+        },
+        {
+          "id": "dialga_origin",
+          "name": "Dialga (Origin)",
+          "before": 6,
+          "after": 7
+        },
+        {
+          "id": "dialga_shadow",
+          "name": "Dialga (Shadow)",
+          "before": 44,
+          "after": 46
+        },
+        {
+          "id": "dragonite",
+          "name": "Dragonite",
+          "before": 74,
+          "after": 76
+        },
+        {
+          "id": "dragonite_shadow",
+          "name": "Dragonite (Shadow)",
+          "before": 54,
+          "after": 55
+        },
+        {
+          "id": "enamorus_therian",
+          "name": "Enamorus (Therian)",
+          "before": 57,
+          "after": 39
+        },
+        {
+          "id": "eternatus",
+          "name": "Eternatus",
+          "before": 17,
+          "after": 18
+        },
+        {
+          "id": "florges",
+          "name": "Florges",
+          "before": 45,
+          "after": 33
+        },
+        {
+          "id": "garchomp",
+          "name": "Garchomp",
+          "before": 36,
+          "after": 38
+        },
+        {
+          "id": "garchomp_shadow",
+          "name": "Garchomp (Shadow)",
+          "before": 29,
+          "after": 30
+        },
+        {
+          "id": "genesect_burn",
+          "name": "Genesect (Burn)",
+          "before": 93,
+          "after": 94
+        },
+        {
+          "id": "genesect_chill",
+          "name": "Genesect (Chill)",
+          "before": 71,
+          "after": 70
+        },
+        {
+          "id": "gholdengo",
+          "name": "Gholdengo",
+          "before": 47,
+          "after": 49
+        },
+        {
+          "id": "giratina_altered",
+          "name": "Giratina (Altered)",
+          "before": 55,
+          "after": 56
+        },
+        {
+          "id": "giratina_altered_shadow",
+          "name": "Giratina (Altered) (Shadow)",
+          "before": 43,
+          "after": 44
+        },
+        {
+          "id": "golisopod",
+          "name": "Golisopod",
+          "before": 86,
+          "after": 87
+        },
+        {
+          "id": "golisopod_shadow",
+          "name": "Golisopod (Shadow)",
+          "before": 80,
+          "after": 84
+        },
+        {
+          "id": "goodra",
+          "name": "Goodra",
+          "before": 66,
+          "after": 65
+        },
+        {
+          "id": "groudon",
+          "name": "Groudon",
+          "before": 28,
+          "after": 29
+        },
+        {
+          "id": "groudon_shadow",
+          "name": "Groudon (Shadow)",
+          "before": 48,
+          "after": 50
+        },
+        {
+          "id": "gyarados",
+          "name": "Gyarados",
+          "before": 56,
+          "after": 57
+        },
+        {
+          "id": "heatran",
+          "name": "Heatran",
+          "before": 87,
+          "after": 88
+        },
+        {
+          "id": "heatran_shadow",
+          "name": "Heatran (Shadow)",
+          "before": 70,
+          "after": 69
+        },
+        {
+          "id": "hippowdon",
+          "name": "Hippowdon",
+          "before": 97,
+          "after": 96
+        },
+        {
+          "id": "hippowdon_shadow",
+          "name": "Hippowdon (Shadow)",
+          "before": 83,
+          "after": 85
+        },
+        {
+          "id": "ho_oh",
+          "name": "Ho-Oh",
+          "before": 19,
+          "after": 20
+        },
+        {
+          "id": "ho_oh_shadow",
+          "name": "Ho-Oh (Shadow)",
+          "before": 42,
+          "after": 43
+        },
+        {
+          "id": "hydreigon",
+          "name": "Hydreigon",
+          "before": 95,
+          "after": 80
+        },
+        {
+          "id": "hydreigon_shadow",
+          "name": "Hydreigon (Shadow)",
+          "before": 58,
+          "after": 47
+        },
+        {
+          "id": "keldeo_ordinary",
+          "name": "Keldeo (Ordinary)",
+          "before": 32,
+          "after": 34
+        },
+        {
+          "id": "keldeo_resolute",
+          "name": "Keldeo (Resolute)",
+          "before": 23,
+          "after": 24
+        },
+        {
+          "id": "kingambit",
+          "name": "Kingambit",
+          "before": 52,
+          "after": 53
+        },
+        {
+          "id": "kyogre_shadow",
+          "name": "Kyogre (Shadow)",
+          "before": 34,
+          "after": 35
+        },
+        {
+          "id": "kyurem",
+          "name": "Kyurem",
+          "before": 53,
+          "after": 52
+        },
+        {
+          "id": "kyurem_black",
+          "name": "Kyurem (Black)",
+          "before": 11,
+          "after": 10
+        },
+        {
+          "id": "landorus_incarnate",
+          "name": "Landorus (Incarnate)",
+          "before": 91,
+          "after": 81
+        },
+        {
+          "id": "landorus_incarnate_shadow",
+          "name": "Landorus (Incarnate) (Shadow)",
+          "before": 98,
+          "after": 61
+        },
+        {
+          "id": "landorus_therian",
+          "name": "Landorus (Therian)",
+          "before": 37,
+          "after": 21
+        },
+        {
+          "id": "latias_shadow",
+          "name": "Latias (Shadow)",
+          "before": 61,
+          "after": 62
+        },
+        {
+          "id": "latios",
+          "name": "Latios",
+          "before": 46,
+          "after": 51
+        },
+        {
+          "id": "latios_shadow",
+          "name": "Latios (Shadow)",
+          "before": 33,
+          "after": 36
+        },
+        {
+          "id": "lugia",
+          "name": "Lugia",
+          "before": 10,
+          "after": 11
+        },
+        {
+          "id": "lugia_shadow",
+          "name": "Lugia (Shadow)",
+          "before": 20,
+          "after": 19
+        },
+        {
+          "id": "mamoswine_shadow",
+          "name": "Mamoswine (Shadow)",
+          "before": 96,
+          "after": 95
+        },
+        {
+          "id": "melmetal",
+          "name": "Melmetal",
+          "before": 30,
+          "after": 32
+        },
+        {
+          "id": "meloetta_aria",
+          "name": "Meloetta (Aria)",
+          "before": 49,
+          "after": 48
+        },
+        {
+          "id": "metagross_shadow",
+          "name": "Metagross (Shadow)",
+          "before": 26,
+          "after": 28
+        },
+        {
+          "id": "necrozma_dusk_mane",
+          "name": "Necrozma (Dusk Mane)",
+          "before": 21,
+          "after": 23
+        },
+        {
+          "id": "palkia",
+          "name": "Palkia",
+          "before": 41,
+          "after": 40
+        },
+        {
+          "id": "palkia_shadow",
+          "name": "Palkia (Shadow)",
+          "before": 27,
+          "after": 25
+        },
+        {
+          "id": "primarina",
+          "name": "Primarina",
+          "before": 38,
+          "after": 41
+        },
+        {
+          "id": "raikou",
+          "name": "Raikou",
+          "before": 88,
+          "after": 90
+        },
+        {
+          "id": "raikou_shadow",
+          "name": "Raikou (Shadow)",
+          "before": 75,
+          "after": 74
+        },
+        {
+          "id": "rhyperior",
+          "name": "Rhyperior",
+          "before": 59,
+          "after": 60
+        },
+        {
+          "id": "rhyperior_shadow",
+          "name": "Rhyperior (Shadow)",
+          "before": 62,
+          "after": 66
+        },
+        {
+          "id": "rillaboom",
+          "name": "Rillaboom",
+          "before": 40,
+          "after": 45
+        },
+        {
+          "id": "salamence_shadow",
+          "name": "Salamence (Shadow)",
+          "before": 81,
+          "after": 71
+        },
+        {
+          "id": "snorlax_shadow",
+          "name": "Snorlax (Shadow)",
+          "before": 90,
+          "after": 89
+        },
+        {
+          "id": "solgaleo",
+          "name": "Solgaleo",
+          "before": 35,
+          "after": 37
+        },
+        {
+          "id": "swampert",
+          "name": "Swampert",
+          "before": 92,
+          "after": 91
+        },
+        {
+          "id": "sylveon",
+          "name": "Sylveon",
+          "before": 76,
+          "after": 86
+        },
+        {
+          "id": "tapu_lele",
+          "name": "Tapu Lele",
+          "before": 60,
+          "after": 63
+        },
+        {
+          "id": "togekiss",
+          "name": "Togekiss",
+          "before": 65,
+          "after": 64
+        },
+        {
+          "id": "tyranitar",
+          "name": "Tyranitar",
+          "before": 89,
+          "after": 77
+        },
+        {
+          "id": "tyranitar_shadow",
+          "name": "Tyranitar (Shadow)",
+          "before": 63,
+          "after": 59
+        },
+        {
+          "id": "ursaluna_shadow",
+          "name": "Ursaluna (Shadow)",
+          "before": 15,
+          "after": 16
+        },
+        {
+          "id": "urshifu_rapid_strike",
+          "name": "Urshifu (Rapid Strike)",
+          "before": 82,
+          "after": 83
+        },
+        {
+          "id": "urshifu_single_strike",
+          "name": "Urshifu (Single Strike)",
+          "before": 78,
+          "after": 82
+        },
+        {
+          "id": "volcanion",
+          "name": "Volcanion",
+          "before": 77,
+          "after": 72
+        },
+        {
+          "id": "xerneas",
+          "name": "Xerneas",
+          "before": 16,
+          "after": 15
+        },
+        {
+          "id": "yveltal",
+          "name": "Yveltal",
+          "before": 39,
+          "after": 42
+        },
+        {
+          "id": "zamazenta_crowned_shield",
+          "name": "Zamazenta (Crowned Shield)",
+          "before": 18,
+          "after": 17
+        },
+        {
+          "id": "zapdos",
+          "name": "Zapdos",
+          "before": 84,
+          "after": 92
+        },
+        {
+          "id": "zapdos_shadow",
+          "name": "Zapdos (Shadow)",
+          "before": 85,
+          "after": 78
+        },
+        {
+          "id": "zekrom",
+          "name": "Zekrom",
+          "before": 24,
+          "after": 26
+        },
+        {
+          "id": "zekrom_shadow",
+          "name": "Zekrom (Shadow)",
+          "before": 25,
+          "after": 27
+        },
+        {
+          "id": "zygarde_complete",
+          "name": "Zygarde (Complete Forme)",
+          "before": 7,
+          "after": 6
+        }
+      ],
+      "moveChangesInCurrentTop100": []
+    }
+  },
+  "raids": {
+    "before": {
+      "forms": 240,
+      "roles": 355
+    },
+    "after": {
+      "forms": 240,
+      "roles": 355
+    },
+    "entered": [],
+    "left": [],
+    "moveChanges": []
+  },
+  "maxSupport": {
+    "before": 0,
+    "after": 0,
+    "entered": [],
+    "left": []
+  },
+  "gymDefense": {
+    "before": 18,
+    "after": 18,
+    "entered": [],
+    "left": [],
+    "tierChanges": []
+  }
+}

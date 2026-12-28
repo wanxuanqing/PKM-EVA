@@ -150,7 +150,7 @@ const sources = [
     id: 'gohub-raids',
     name: 'GO Hub · top 10 attackers per type',
     url: 'https://db.pokemongohub.net/best/attackers-per-type',
-    retrieved: bundle.retrieved,
+    retrieved: bundle.gohubRetrieved ?? bundle.retrieved,
     files: [
       { path: 'normalized raid listing facts', sha256: hash(JSON.stringify(bundle.raidFacts)) },
     ],
@@ -168,7 +168,7 @@ if (bundle.raidPages?.length)
     id: 'gohub-moves',
     name: 'GO Hub · full per-type raid rankings and moves',
     url: 'https://db.pokemongohub.net/',
-    retrieved: bundle.retrieved,
+    retrieved: bundle.gohubRetrieved ?? bundle.retrieved,
     files: (bundle.raidTypeRankings ?? bundle.raidPages).map((p) => ({
       path: p.url,
       sha256: p.sha256,
@@ -257,10 +257,10 @@ data.artwork = artwork;
 const movesheet = buildMovesheet(data, bundle, previous);
 const sheetFile = `/data/moves-${version}`;
 data.movesheet = { json: `${sheetFile}.json`, csv: `${sheetFile}.csv`, ...movesheet.counts };
+validateCatalog(data, rows.length);
+// Validate everything before publishing a new pointer or movesheet. Existing valid snapshots are immutable.
 await writeFile(`public${sheetFile}.json`, JSON.stringify(movesheet, null, 2) + '\n');
 await writeFile(`public${sheetFile}.csv`, movesheetCSV(movesheet));
-validateCatalog(data, rows.length);
-// Validate everything before publishing a new pointer. Existing valid snapshots are immutable.
 const catalogFile = `public/data/catalog-${version}.json`;
 const json = JSON.stringify(data);
 await writeFile(`${catalogFile}.tmp`, json);

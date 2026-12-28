@@ -32,11 +32,13 @@ describe('verified moves datasheet', () => {
         const source = rankings.find((r: { speciesId: string }) => r.speciesId === p.id);
         const form = gm.pokemon.find((r: { speciesId: string }) => r.speciesId === p.id);
         expect(p.rankings[league]!.moves).toEqual(
-          source.moveset.map((id: string) => ({
-            name: gm.moves.find((m: { moveId: string }) => m.moveId === id).name,
-            elite: (form.eliteMoves ?? []).includes(id),
-            legacy: (form.legacyMoves ?? []).includes(id),
-          })),
+          source.moveset
+            .filter((id: string) => id && id !== 'none')
+            .map((id: string) => ({
+              name: gm.moves.find((m: { moveId: string }) => m.moveId === id).name,
+              elite: (form.eliteMoves ?? []).includes(id),
+              legacy: (form.legacyMoves ?? []).includes(id),
+            })),
         );
       }
     }

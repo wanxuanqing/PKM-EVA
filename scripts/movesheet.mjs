@@ -29,21 +29,27 @@ export function buildMovesheet(data, bundle, previous) {
     )) {
       const ranking = rankings.get(p.id);
       const sourcePokemon = pokemon.get(p.id);
-      const selected = ranking.moveset.map((id, i) => {
-        if (
-          !(i === 0 ? sourcePokemon.fastMoves : sourcePokemon.chargedMoves).includes(id) ||
-          !moves.has(id)
-        )
-          throw new Error(
-            `${p.id} ${league}: PvPoke recommendation conflicts with its move pool: ${id}`,
-          );
-        return {
-          id,
-          name: moves.get(id).name,
-          elite: (sourcePokemon.eliteMoves ?? []).includes(id),
-          legacy: (sourcePokemon.legacyMoves ?? []).includes(id),
-        };
-      });
+      const canPurify =
+        (sourcePokemon.tags ?? []).includes('shadoweligible') &&
+        !(sourcePokemon.tags ?? []).includes('shadow');
+      const selected = ranking.moveset
+        .filter((id) => id && id !== 'none')
+        .map((id, i) => {
+          const allowed =
+            i === 0
+              ? sourcePokemon.fastMoves.includes(id)
+              : sourcePokemon.chargedMoves.includes(id) || (id === 'RETURN' && canPurify);
+          if (!allowed || !moves.has(id))
+            throw new Error(
+              `${p.id} ${league}: PvPoke recommendation conflicts with its move pool: ${id}`,
+            );
+          return {
+            id,
+            name: moves.get(id).name,
+            elite: (sourcePokemon.eliteMoves ?? []).includes(id),
+            legacy: (sourcePokemon.legacyMoves ?? []).includes(id),
+          };
+        });
       if (
         selected.length !== p.rankings[league].moves.length ||
         selected.some((m, i) => m.name !== p.rankings[league].moves[i].name)

@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import type { Catalog } from '../../src/types';
+import pointer from '../../src/data/current.json' with { type: 'json' };
+const currentCatalog = JSON.parse(readFileSync(`public${pointer.file}`, 'utf8')) as Catalog;
+const dusclopsGlRank = currentCatalog.species.find((s) => s.id === 'dusclops')!.rankings.GL!.rank;
 
 test('Cloudflare HTML redirects survive repeat visits, reopening and offline use', async ({
   page,
@@ -81,7 +86,7 @@ test('Cloudflare HTML redirects survive repeat visits, reopening and offline use
       await page.reload();
       await expect(
         page.getByRole('article', { name: 'Dusclops Great League', exact: true }),
-      ).toContainText('#78');
+      ).toContainText(`#${dusclopsGlRank}`);
     }
     await page.close();
     const reopened = await context.newPage();
@@ -93,7 +98,7 @@ test('Cloudflare HTML redirects survive repeat visits, reopening and offline use
     await reopened.reload();
     await expect(
       reopened.getByRole('article', { name: 'Dusclops Great League', exact: true }),
-    ).toContainText('#78');
+    ).toContainText(`#${dusclopsGlRank}`);
     expect(await readSavedIdb(reopened)).toBe(saved);
     await reopened.close();
   } finally {

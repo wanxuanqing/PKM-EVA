@@ -111,7 +111,9 @@ describe('catalog and branches', () => {
     expect(result.reason).toContain('gym-defense shortlist (Rhyperior)');
   });
   it('requests review when Master League IVs are outside the selected comparison floor', () => {
-    const p = map.get('mewtwo')!;
+    const p = data.species.find(
+      (s) => !s.shadow && !s.temporary && s.baseStats && (s.rankings.ML?.rank ?? 999) <= 20,
+    )!;
     const ivs: IVs = [15, 15, 11];
     const floorSettings: Settings = { ...settings, floor: 12 };
     const c = {
@@ -123,7 +125,7 @@ describe('catalog and branches', () => {
     };
     const r = assessIVs(c, ivs, distribution(c));
     expect(r.inPool).toBe(false);
-    const mlOnly = optionsFor(paths('mewtwo', floorSettings, ivs))
+    const mlOnly = optionsFor(paths(p.id, floorSettings, ivs))
       .filter((o) => o.role === 'ML')
       .map((o) => ({ ...o, result: r }));
     const result = recommendation(p, ivs, mlOnly, flags, floorSettings, true);
