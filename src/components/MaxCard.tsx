@@ -38,8 +38,8 @@ export function MaxCard({
         <b>Path</b> {option.path.map(nameOf).join(' → ')}
       </p>
       <p>
-        GO Hub A tier or above. This is a potential role for a copy with the matching Max
-        capability.
+        A tier or above in the open Max Battle rankings. This is a potential role for a copy with
+        the matching Max capability.
       </p>
       <p className="small-note">
         Overall IVs: {overall.toFixed(1)}%. No IV cutoff is applied to these sourced Max role tiers.

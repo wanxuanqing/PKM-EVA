@@ -87,10 +87,10 @@ export function DataPanel({ data }: { data: Catalog }) {
         </summary>
         <div className="paper-accordion-body">
           <p>
-            {Object.keys(gym.tiers).length} exact regular forms from GO Hub's SS/S/A species-bulk
-            shortlist, reviewed {gym.reviewed}. Reachable evolutions are included; conditional paths
-            require review. Normal types are allowed. Ratings do not extend to Shadow or temporary
-            forms.
+            {Object.keys(gym.tiers).length} exact regular forms from the open SS/S/A species-bulk
+            shortlist (base Defense × Stamina), reviewed {gym.reviewed}. Reachable evolutions are
+            included; conditional paths require review. Normal types are allowed. Ratings do not
+            extend to Shadow or temporary forms.
           </p>
           <p>
             This role has no IV threshold or IV rank. Base Defense × Stamina does not model moves,
@@ -135,14 +135,16 @@ export function DataPanel({ data }: { data: Catalog }) {
           </summary>
           <div className="paper-accordion-body">
             <p>
-              Saved GO Hub top-five Max Attack captures cover {data.maxBattles.byType.length} attack
-              types and {data.maxBattles.entries.length} distinct forms. Snapshot{' '}
+              Deterministic Lv 40 Max Attack rankings (from Pokebattler /max availability and
+              gamemaster stats) cover {data.maxBattles.byType.length} attack types and{' '}
+              {data.maxBattles.entries.length} distinct forms. Snapshot{' '}
               {data.maxBattles.retrieved.slice(0, 10)}. These attack-damage rankings are separate
               from ordinary raid, tank and healer roles. Copies must have the matching Max
               capability and unlocks. Recommendations use A tier and above; Useful paths include
               qualifying targets beyond fifth place, with{' '}
               {data.maxBattles.usefulEntries?.length ?? 0} A-or-better forms. Copy capability must
-              be confirmed. Defender and healer recommendations use separate GO Hub tiers, with{' '}
+              be confirmed. Defender and healer recommendations use separate open Max support tiers,
+              with{' '}
               {data.maxBattles.supportEntries?.filter((e) =>
                 e.support?.some((r) => r.role === 'Defender'),
               ).length ?? 0}{' '}

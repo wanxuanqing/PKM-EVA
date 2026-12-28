@@ -149,7 +149,7 @@ export function buildMovesheet(data, bundle, previous) {
           rank: role.rank,
           tier: role.tier,
           includedInApp: included,
-          verification: 'Exact-form GO Hub role recommendation',
+          verification: 'Exact-form open PvE role recommendation',
           comparison: included
             ? 'sourced'
             : role.type === 'normal'
@@ -183,14 +183,16 @@ export function buildMovesheet(data, bundle, previous) {
           tier: raid.tier,
           includedInApp: false,
           verification: selected.length
-            ? 'GO Hub type shortlist'
+            ? 'Open PvE type shortlist'
             : 'No qualifying sourced raid role',
           comparison: selected.length ? 'sourced' : 'unverified',
           moves: selected,
           previousMoves: old.get(p.id)?.raid.flatMap((r) => r.moves ?? []) ?? [],
           source:
-            raid.source === 'gohub-raids'
-              ? 'https://db.pokemongohub.net/best/attackers-per-type'
+            raid.source === 'pve-raids' || raid.source === 'gohub-raids'
+              ? bundle.pveResources
+                ? `https://github.com/${bundle.pveResources.repo}/blob/${bundle.pveResources.commit}/pogo_pkm.min.json`
+                : 'https://db.pokemongohub.net/best/attackers-per-type'
               : raid.source,
           retrieved: raid.reviewed,
         });

@@ -478,7 +478,7 @@ export default function App({ data }: { data: Catalog }) {
                           90%.
                         </p>
                         <p>
-                          Max Battle paths require an A-tier-or-better GO Hub attacker, defender or
+                          Max Battle paths require an A-tier-or-better Max attacker, defender or
                           healer role and a copy with the matching capability. Gigantamax is not
                           granted by evolution. Every qualifying evolution is preserved. More than
                           one path can be worth keeping a copy for.

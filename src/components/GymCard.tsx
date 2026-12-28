@@ -31,8 +31,8 @@ export function GymCard({ option, data }: { option: Option; data: Catalog }) {
         <summary>Details & requirements</summary>
         <div className="detail-content">
           <p>
-            GO Hub's SS/S/A shortlist uses base Defense × Stamina. This is a species rating, not an
-            IV percentile or a simulation of gym battles.
+            This SS/S/A shortlist uses base Defense × Stamina from pinned gamemaster stats. This is
+            a species rating, not an IV percentile or a simulation of gym battles.
           </p>
           <p>
             Typing, moves, motivation decay, level, gym activity and the surrounding defenders can
@@ -55,7 +55,7 @@ export function GymCard({ option, data }: { option: Option; data: Catalog }) {
           </p>
           <p className="source-line">
             <a href={gym.source} target="_blank" rel="noreferrer">
-              GO Hub gym-defense tiers ↗
+              Gym-defense tiers source ↗
             </a>{' '}
             · reviewed {gym.reviewed}
           </p>

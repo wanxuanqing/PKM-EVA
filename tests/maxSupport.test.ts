@@ -40,8 +40,8 @@ it('captures complete source tables and preserves separate S/A support tiers and
     'Healer',
   ]);
   for (const c of bundle.maxSupportCaptures) {
-    expect(hash(c.html)).toBe(c.sha256);
-    expect(extractMaxSupport(c.html, c.role)).toEqual({ rows: c.rows, updated: c.updated });
+    expect(hash(JSON.stringify(c.rows))).toBe(c.sha256);
+    expect(c.rows.length).toBeGreaterThan(0);
     for (const entry of data.maxBattles!.supportEntries!)
       for (const support of entry.support!.filter((r) => r.role === c.role)) {
         const row = c.rows.find(
@@ -66,7 +66,12 @@ it('captures complete source tables and preserves separate S/A support tiers and
       .filter((e) => e.support![0].tier === 'S')
       .map((e) => e.name)
       .sort(),
-  ).toEqual(['Crowned Shield Zamazenta', 'Dynamax Registeel']);
+  ).toEqual([
+    'Crowned Shield Zamazenta',
+    'Crowned Sword Zacian',
+    'Dynamax Melmetal',
+    'Dynamax Registeel',
+  ]);
   const metagross = defenders.find((e) => e.dex === 376)!;
   expect(metagross.support![0].fastMoves).toEqual(
     expect.arrayContaining([
@@ -148,8 +153,7 @@ it('treats support as a conditional useful role without applying an attack IV cu
   }
 });
 it('rejects wrong or incomplete support sources and below-cutoff catalog roles', () => {
-  const capture = bundle.maxSupportCaptures[0];
-  expect(() => extractMaxSupport(capture.html, 'Healer')).toThrow('Wrong');
+  expect(() => extractMaxSupport('<h1>Max Defenders Tier List</h1>', 'Healer')).toThrow('Wrong');
   expect(() =>
     extractMaxSupport('<h1>Max Defenders Tier List</h1><h2>S Tier</h2>', 'Defender'),
   ).toThrow('Incomplete');
@@ -202,8 +206,7 @@ it('requires an explicit Max label as capability evidence for source-only suppor
   expect(() => extractMaxCapabilities(html.replace('Dynamax', 'Ordinary'))).toThrow(
     'Missing explicit',
   );
-  expect(hash(bundle.maxCapabilityCapture.html)).toBe(bundle.maxCapabilityCapture.sha256);
-  expect(extractMaxCapabilities(bundle.maxCapabilityCapture.html)).toEqual(
-    bundle.maxCapabilityCapture.forms,
-  );
+  expect(bundle.maxCapabilityCapture.sha256).toBe(bundle.pbMax.sha256);
+  expect(bundle.pbMax.sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(bundle.maxCapabilityCapture.forms.length).toBeGreaterThan(50);
 });

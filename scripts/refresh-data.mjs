@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { hash } from './data-lib.mjs';
 import { pruneSnapshots } from './prune-snapshots.mjs';
-import { compareCatalogs, parseGymDefenseHtml } from './refresh-lib.mjs';
+import { compareCatalogs } from './refresh-lib.mjs';
+import { computeGymDefense } from './pve-engine.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
@@ -128,34 +129,26 @@ async function refreshPokeMinersInBundle() {
 }
 
 async function refreshGymDefense(catalog) {
-  const source = 'https://db.pokemongohub.net/best/gym-defenders';
-  console.log(`\n=== Capturing GO Hub Gym Defense (${source}) ===`);
-  const html = await fetchText(source);
-  const { capturedRows, selected, unmapped } = parseGymDefenseHtml(html, catalog.species);
-  if (capturedRows.length < 20) {
-    throw new Error(
-      `Unexpectedly few gym-defense rows (${capturedRows.length}); review HTML layout.`,
-    );
-  }
-  if (unmapped.length) {
-    throw new Error(
-      `Unmapped SS/S/A gym defenders: ${unmapped.map((r) => `${r.name} (${r.tier})`).join(', ')}`,
-    );
-  }
+  console.log('\n=== Computing Gym Defense bulk tiers from open gamemaster/pokemon-resources ===');
+  const ptr = JSON.parse(await readFile('data/sources-current.json', 'utf8'));
+  const compressed = await readFile(ptr.file);
+  if (hash(compressed) !== ptr.sha256) throw new Error('Source checksum mismatch.');
+  const bundle = JSON.parse(gunzipSync(compressed).toString('utf8'));
+  const ddPkm = JSON.parse(bundle.pveResources.files['pogo_pkm.min.json']);
+  const sourceUrl = `https://github.com/mgrann03/pokemon-resources/blob/${bundle.pveResources.commit}/pogo_pkm.min.json#gym-defense`;
   const previous = catalog.gymDefense?.tiers ?? {};
-  const payload = {
-    source,
+  const payload = computeGymDefense({
+    species: catalog.species,
+    ddPkm,
+    sourceUrl,
     retrieved: new Date().toISOString(),
-    sha256: hash(html),
-    policy:
-      'Exact regular forms rated SS, S or A by GO Hub species bulk; original lower-tier catalog records remain.',
-    capturedRows,
-    selected,
     previous,
-  };
+  });
   const outFile = `data/gym-defense-${dateStamp}.json`;
   await writeFile(outFile, JSON.stringify(payload, null, 2) + '\n');
-  console.log(`Saved ${outFile} (${capturedRows.length} rows, ${selected.length} SS/S/A forms).`);
+  console.log(
+    `Saved ${outFile} (${payload.capturedRows.length} rows, ${payload.selected.length} SS/S/A forms).`,
+  );
 }
 
 const beforePointer = JSON.parse(await readFile('src/data/current.json', 'utf8'));

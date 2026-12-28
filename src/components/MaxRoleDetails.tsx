@@ -77,7 +77,7 @@ export function MaxRoleDetails({
             </p>
           ))}
           <a href={role.source} target="_blank" rel="noreferrer">
-            GO Hub {role.role.toLowerCase()} tiers · retrieved {role.retrieved.slice(0, 10)}
+            Max {role.role.toLowerCase()} source · retrieved {role.retrieved.slice(0, 10)}
           </a>
           {role.updated && (
             <p className="small-note">

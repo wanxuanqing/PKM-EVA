@@ -105,9 +105,10 @@ export function MaxPokemon({ data }: { data: Catalog }) {
           </summary>
           <div>
             <p>
-              GO Hub Max Battle recommendations, with A tier and above evaluated separately for
-              attackers, defenders and healers. Attackers use the top five per Max Move type;
-              support roles use the general tier lists.
+              Open Max Battle recommendations (Pokebattler /max availability and Lv 40 Max
+              formulas), with A tier and above evaluated separately for attackers, defenders and
+              healers. Attackers use the top five per Max Move type; support roles use the general
+              tier lists.
             </p>
             {role === 'Attacker' && (
               <p className="small-note">
