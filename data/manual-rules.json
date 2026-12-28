@@ -60,6 +60,7 @@
   },
   "raidAliases": {
     "Deoxys (Normal Forme)": "deoxys",
+    "Golisopod": "golisopod",
     "Galarian Standard Mode Darmanitan": "darmanitan_galarian_standard",
     "Hoopa Confined": "hoopa",
     "Standard Mode Shadow Darmanitan": "darmanitan_standard_shadow",
@@ -317,6 +318,21 @@
       "source": "https://pokemongo.com/news/into-the-wild-2026",
       "reason": "The November event introduces Dynamax Meltan, not Gigantamax Melmetal. No GO debut for this exact Gigantamax form could be verified at review. Preserve source rankings as evidence but withhold current recommendations until release is verified."
     }
+  ],
+  "maxDebuts": [
+    { "speciesId": "butterfree", "mode": "Gigantamax", "form": "Gigantamax" },
+    { "speciesId": "lapras", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "mesprit", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "azelf", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "dialga", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "palkia", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "garbodor", "mode": "Gigantamax", "form": "Gigantamax" },
+    { "speciesId": "meltan", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "melmetal", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "grimmsnarl", "mode": "Gigantamax", "form": "Gigantamax" },
+    { "speciesId": "urshifu_single_strike", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "urshifu_rapid_strike", "mode": "Dynamax", "form": "Dynamax" },
+    { "speciesId": "regidrago", "mode": "Dynamax", "form": "Dynamax" }
   ],
   "releaseEvidence": {
     "sliggoo_hisuian": {

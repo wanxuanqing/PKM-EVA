@@ -543,7 +543,7 @@ export function normalizeData({
       return valid;
     });
   for (const fact of raidFacts.filter((f) => f.type !== 'normal')) {
-    const id = rules.raidAliases?.[fact.name] ?? byName.get(nameKey(fact.name));
+    const id = fact.speciesId ?? rules.raidAliases?.[fact.name] ?? byName.get(nameKey(fact.name));
     const p = byId.get(id);
     if (!p) {
       const upcoming = (rules.deferredRaidForms ?? []).find(
@@ -568,8 +568,8 @@ export function normalizeData({
         tier: 'strong',
         types: [],
         evidence:
-          'Listed in GO Hub’s top 10 for an attacking type. This is a general raid shortlist, not a boss-specific result.',
-        source: 'gohub-raids',
+          'Listed in the top 10 PvE attackers for an attacking type. This is a general raid shortlist, not a boss-specific result.',
+        source: 'pve-raids',
         reviewed: retrieved.slice(0, 10),
         moves: [],
       };
@@ -605,14 +605,14 @@ export function normalizeData({
         entry.moveReview = {
           source: page.url,
           retrieved: page.retrieved,
-          reason: `GO Hub lists ${page.roles.map((r) => `${r.type} ${r.tier}`).join('; ') || 'no recommended type roles'}. No role meets the app's A-or-better, non-Normal expansion rule.`,
+          reason: `PvE ER model lists ${page.roles.map((r) => `${r.type} ${r.tier}`).join('; ') || 'no recommended type roles'}. No role meets the app's A-or-better, non-Normal expansion rule.`,
         };
       continue;
     }
     const entry = p.raid[0] ?? { tier: 'budget' };
     entry.tier = 'strong';
     entry.types = roles.map((r) => r.type);
-    entry.evidence = `GO Hub role ratings: ${roles.map((r) => `${r.type} ${r.tier} (#${r.rank})`).join('; ')}. General type roles, not a boss-specific simulation.`;
+    entry.evidence = `Open PvE ER role ratings: ${roles.map((r) => `${r.type} ${r.tier} (#${r.rank})`).join('; ')}. General type roles, not a boss-specific simulation.`;
     entry.source = roles[0].source ?? page.url;
     entry.reviewed = page.retrieved.slice(0, 10);
     entry.moves = roles.map(
@@ -636,7 +636,7 @@ export function normalizeData({
     'All CSV forms are retained. A simulator released flag does not independently verify GO availability.',
   );
   audit.warnings.push(
-    'CSV-only raid candidates remain unverified unless supported by a GO Hub type role rated A or better. Missing raid evidence never means no raid value.',
+    'CSV-only raid candidates remain unverified unless supported by an A-or-better non-Normal PvE type role. Missing raid evidence never means no raid value.',
   );
   audit.warnings.push(
     'Known non-tradable research Pokémon use manually reviewed minimum levels. The default IV comparison remains all 4,096 combinations, even when some IVs are unobtainable.',
@@ -711,6 +711,12 @@ export function validateCatalog(data, expectedForms) {
     )
       throw new Error(`Missing Mega/Primal raid path: ${base.id} -> ${mega.id}`);
   }
+  const isTrustedMaxUrl = (url) =>
+    typeof url === 'string' &&
+    (url.startsWith('https://fight.pokebattler.com/') ||
+      url.startsWith('https://github.com/') ||
+      url.startsWith('https://db.pokemongohub.net/') ||
+      url.startsWith('https://pokemongohub.net/post/guide/'));
   if (data.maxBattles) {
     const max = data.maxBattles;
     if (
@@ -732,7 +738,7 @@ export function validateCatalog(data, expectedForms) {
           !(r.damage > 0) ||
           !r.fast.name ||
           !r.maxMove.name ||
-          !r.source.startsWith('https://db.pokemongohub.net/')
+          !isTrustedMaxUrl(r.source)
         )
           throw new Error(`Invalid Max Battle role: ${e.id}`);
     }
@@ -749,7 +755,7 @@ export function validateCatalog(data, expectedForms) {
           !r.fast.name ||
           !r.maxMove.name ||
           !max.byType.some((t) => t.type === r.type) ||
-          !r.source.startsWith('https://db.pokemongohub.net/')
+          !isTrustedMaxUrl(r.source)
         )
           throw new Error('Invalid useful Max role: ' + e.id);
     }
@@ -777,7 +783,7 @@ export function validateCatalog(data, expectedForms) {
           !['Defender', 'Healer'].includes(r.role) ||
           roles.has(r.role) ||
           !['SS', 'S+', 'S', 'A+', 'A'].includes(r.tier) ||
-          !r.source.startsWith('https://pokemongohub.net/post/guide/') ||
+          !isTrustedMaxUrl(r.source) ||
           !Number.isFinite(Date.parse(r.retrieved)) ||
           !r.notes.length ||
           (r.role === 'Defender' && !r.fastMoves.length) ||

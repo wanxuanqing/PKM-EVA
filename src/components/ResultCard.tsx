@@ -278,7 +278,7 @@ export function ResultCard({
                         </p>
                       ))}
                       <a href={set.source} target="_blank" rel="noreferrer">
-                        GO Hub {set.type} ranking ↗
+                        PvE {set.type} source ↗
                       </a>
                     </div>
                   ))
@@ -286,7 +286,7 @@ export function ResultCard({
                   <p>
                     {option.raid.moveReview.reason}{' '}
                     <a href={option.raid.moveReview.source} target="_blank" rel="noreferrer">
-                      GO Hub moves review ↗
+                      PvE moves source ↗
                     </a>
                   </p>
                 ) : (

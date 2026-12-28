@@ -8,6 +8,13 @@ import { resolve, extname, sep } from 'node:path';
 import pointer from '../../src/data/current.json' with { type: 'json' };
 const currentCatalog = JSON.parse(readFileSync(`public${pointer.file}`, 'utf8')) as Catalog;
 const dusclopsGlRank = currentCatalog.species.find((s) => s.id === 'dusclops')!.rankings.GL!.rank;
+const rillaboomGrassRank = currentCatalog.species
+  .find((s) => s.id === 'rillaboom')!
+  .raid.flatMap((r) => r.moveSets ?? [])
+  .find((m) => m.type === 'grass')!.rank;
+const poisonMaxAvailable = currentCatalog.maxBattles!.byType.find(
+  (t) => t.type === 'poison',
+)!.available;
 const search = async (page: Page, name: string) => {
   await page.getByRole('combobox', { name: 'Pokémon name' }).fill(name);
   await page.getByRole('combobox', { name: 'Pokémon name' }).press('Enter');
@@ -133,7 +140,7 @@ test('gym defenders get a separate role and keep advice without an IV cutoff', a
   await expect(card).toContainText('No minimum IV percentage');
   await expect(card).not.toContainText('IV rank');
   await card.getByText('Details & requirements', { exact: true }).click();
-  await expect(card.getByRole('link', { name: 'GO Hub gym-defense tiers' })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Gym-defense tiers source' })).toBeVisible();
   await noOverflow(page);
   await page.reload();
   await search(page, 'Chansey');
@@ -166,7 +173,7 @@ test('expanded raid moves retain type roles and export the same catalog datashee
   await expect(card).not.toContainText('Overheat');
   await expect(card.getByRole('link', { name: 'Raid evidence' })).toHaveAttribute(
     'href',
-    'https://db.pokemongohub.net/pokemon-list/best-per-type/ghost',
+    /^https:\/\/github\.com\/mgrann03\/pokemon-resources\/blob\/[0-9a-f]+\/pogo_pkm\.min\.json#ghost$/,
   );
   await noOverflow(page);
   await page.getByRole('button', { name: 'Data', exact: true }).click();
@@ -634,7 +641,7 @@ test('Rillaboom exposes separate tiered raid and PvP moves and earlier evolution
   await expect(raid).toContainText('S tier');
   await expect(raid.getByText('Ideal IVs', { exact: true })).toHaveCount(0);
   await raid.getByText('Details & requirements').click();
-  await expect(raid).toContainText('grass · S tier · Type rank #12');
+  await expect(raid).toContainText(`grass · S tier · Type rank #${rillaboomGrassRank}`);
   await expect(raid).toContainText('Razor Leaf');
   await expect(raid).toContainText('Frenzy Plant *');
   const pvp = page.getByRole('article', { name: 'Rillaboom Ultra League', exact: true });
@@ -686,7 +693,7 @@ test('Max Battles shows top five per type with distinct forms, correct moves and
   await page.getByLabel('Max attack type').selectOption('poison');
   await expect(page.locator('.max-card')).toHaveCount(3);
   await expect(
-    page.getByText('Only 3 options are listed for poison.', { exact: false }),
+    page.getByText(`Only ${poisonMaxAvailable} options are listed for poison.`, { exact: false }),
   ).toBeVisible();
   await page.getByLabel('Max attack type').selectOption('fighting');
   await expect(
@@ -946,7 +953,7 @@ test('Wild Area regional forms and Max debuts remain distinct in the app', async
   await page.getByLabel('Form', { exact: true }).selectOption('sliggoo_hisuian');
   await stable(page);
   await page.getByText('Coverage & availability for Sliggoo (Hisuian)', { exact: true }).click();
-  await expect(page.getByText('100 Goomy Candy', { exact: false }).first()).toBeVisible();
+  await expect(page.locator('.coverage-details')).toContainText('100 Goomy Candy');
   await expect(page.locator('img[src$="/10241.png"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Top 50', exact: true }).click();
   await page.getByRole('button', { name: 'Max Battles', exact: true }).click();

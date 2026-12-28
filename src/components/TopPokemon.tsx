@@ -157,7 +157,7 @@ export function TopPokemon({ data }: { data: Catalog }) {
               <div>
                 {category === 'Raid' ? (
                   <p>
-                    GO Hub shortlist: strongest tier first, then rank within attack type. The
+                    Open PvE ER shortlist: strongest tier first, then rank within attack type. The
                     combined list is not a universal damage ranking; the best attacker depends on
                     the boss. Only SS, S and A tiers are included. Normal roles and unverified
                     recommendations are excluded. Mega and Shadow forms are separate entries.
@@ -277,7 +277,7 @@ export function TopPokemon({ data }: { data: Catalog }) {
                             </p>
                           ))}
                           <a href={m.source} target="_blank" rel="noreferrer">
-                            GO Hub · {m.retrieved.slice(0, 10)}
+                            PvE source · {m.retrieved.slice(0, 10)}
                           </a>
                         </div>
                       ))

@@ -47,8 +47,8 @@ describe('verified moves datasheet', () => {
     const chandelure = data.species.find((p) => p.id === 'chandelure')!;
     expect(chandelure.raid[0].moveSets?.map((r) => r.type).sort()).toEqual(['ghost']);
     expect(chandelure.raid[0].moves).toContain('ghost: Hex + Shadow Ball');
-    expect(chandelure.raid[0].source).toBe(
-      'https://db.pokemongohub.net/pokemon-list/best-per-type/ghost',
+    expect(chandelure.raid[0].source).toMatch(
+      /^https:\/\/github\.com\/mgrann03\/pokemon-resources\/blob\/[0-9a-f]+\/pogo_pkm\.min\.json#ghost$/,
     );
     for (const id of ['arcanine', 'regigigas', 'regigigas_shadow']) {
       const raid = data.species.find((p) => p.id === id)!.raid[0];

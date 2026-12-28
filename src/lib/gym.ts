@@ -1,6 +1,7 @@
 import type { GymDefenseData, GymDefenseTier, Species } from '../types';
 
-export const defaultGymSource = 'https://db.pokemongohub.net/best/gym-defenders';
+export const defaultGymSource =
+  'https://github.com/mgrann03/pokemon-resources/blob/main/pogo_pkm.min.json';
 export function gymMeta(gymDefense?: GymDefenseData) {
   return {
     source: gymDefense?.source ?? defaultGymSource,

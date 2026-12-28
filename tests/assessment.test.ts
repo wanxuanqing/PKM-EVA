@@ -29,8 +29,9 @@ const flags: CollectionFlags = {
 const paths = (id: string, s: Partial<Settings> = {}, ivs: IVs = [1, 12, 13]) =>
   reachable(map.get(id)!, map, { ...settings, ...s }, ivs);
 describe('catalog and branches', () => {
-  it('supports the exact 18 gym defenders without inheriting special-form ratings', () => {
-    expect(Object.keys(gymTiers)).toHaveLength(18);
+  it('supports the exact 19 gym defenders without inheriting special-form ratings', () => {
+    expect(Object.keys(gymTiers)).toHaveLength(19);
+    expect(gymTiers.goodra_hisuian).toBe('A');
     for (const [id, tier] of Object.entries(gymTiers)) {
       const p = map.get(id)!;
       expect(p, id).toBeDefined();

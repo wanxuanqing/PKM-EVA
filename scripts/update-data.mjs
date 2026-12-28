@@ -147,10 +147,17 @@ const sources = [
     files: [{ path: 'latest/latest.json', sha256: hash(bundle.go.files['latest/latest.json']) }],
   },
   {
-    id: 'gohub-raids',
-    name: 'GO Hub · top 10 attackers per type',
-    url: 'https://db.pokemongohub.net/best/attackers-per-type',
-    retrieved: bundle.gohubRetrieved ?? bundle.retrieved,
+    id: 'pve-raids',
+    name: bundle.pveResources
+      ? 'Open PvE ER model · top 10 attackers per type (pokemon-resources)'
+      : 'GO Hub · top 10 attackers per type',
+    url: bundle.pveResources
+      ? `https://github.com/${bundle.pveResources.repo}/tree/${bundle.pveResources.commit}`
+      : 'https://db.pokemongohub.net/best/attackers-per-type',
+    ...(bundle.pveResources
+      ? { commit: bundle.pveResources.commit, date: bundle.pveResources.date }
+      : {}),
+    retrieved: bundle.pveResources?.retrieved ?? bundle.gohubRetrieved ?? bundle.retrieved,
     files: [
       { path: 'normalized raid listing facts', sha256: hash(JSON.stringify(bundle.raidFacts)) },
     ],
@@ -165,10 +172,14 @@ const sources = [
 ];
 if (bundle.raidPages?.length)
   sources.push({
-    id: 'gohub-moves',
-    name: 'GO Hub · full per-type raid rankings and moves',
-    url: 'https://db.pokemongohub.net/',
-    retrieved: bundle.gohubRetrieved ?? bundle.retrieved,
+    id: 'pve-moves',
+    name: bundle.pveResources
+      ? 'Open PvE ER model · full per-type raid rankings and moves'
+      : 'GO Hub · full per-type raid rankings and moves',
+    url: bundle.pveResources
+      ? `https://github.com/${bundle.pveResources.repo}/blob/${bundle.pveResources.commit}/pogo_pkm.min.json`
+      : 'https://db.pokemongohub.net/',
+    retrieved: bundle.pveResources?.retrieved ?? bundle.gohubRetrieved ?? bundle.retrieved,
     files: (bundle.raidTypeRankings ?? bundle.raidPages).map((p) => ({
       path: p.url,
       sha256: p.sha256,
@@ -176,16 +187,20 @@ if (bundle.raidPages?.length)
   });
 if (bundle.maxBattleRankings)
   sources.push({
-    id: 'gohub-max',
-    name: 'GO Hub · Max Battle attackers, top five per type',
-    url: 'https://db.pokemongohub.net/best/dynamax-attackers-per-type',
+    id: 'max-attackers',
+    name: bundle.pbMax
+      ? 'Pokebattler /max + Lv 40 Max formula · attackers, top five per type'
+      : 'GO Hub · Max Battle attackers, top five per type',
+    url: bundle.pbMax?.url ?? 'https://db.pokemongohub.net/best/dynamax-attackers-per-type',
     retrieved: bundle.maxBattleRankings.retrieved,
     files: bundle.maxBattleRankings.captures.map((c) => ({ path: c.url, sha256: c.sha256 })),
   });
 for (const capture of bundle.maxSupportCaptures ?? [])
   sources.push({
-    id: 'gohub-max-' + capture.role.toLowerCase(),
-    name: 'GO Hub · Max ' + capture.role.toLowerCase() + ' tiers',
+    id: 'max-' + capture.role.toLowerCase(),
+    name: bundle.pbMax
+      ? 'Pokebattler /max + deterministic Max ' + capture.role.toLowerCase() + ' tiers'
+      : 'GO Hub · Max ' + capture.role.toLowerCase() + ' tiers',
     url: capture.url,
     retrieved: capture.retrieved,
     date: capture.updated,
@@ -193,8 +208,8 @@ for (const capture of bundle.maxSupportCaptures ?? [])
   });
 if (bundle.maxCapabilityCapture)
   sources.push({
-    id: 'gohub-max-capability',
-    name: 'GO Hub explicit Max forms',
+    id: 'max-capability',
+    name: bundle.pbMax ? 'Pokebattler /max live Max forms' : 'GO Hub explicit Max forms',
     url: bundle.maxCapabilityCapture.url,
     retrieved: bundle.maxCapabilityCapture.retrieved,
     files: [{ path: bundle.maxCapabilityCapture.url, sha256: bundle.maxCapabilityCapture.sha256 }],
@@ -217,6 +232,7 @@ const normalizerHash = hash(
   Buffer.concat([
     await readFile('scripts/data-lib.mjs'),
     await readFile('scripts/movesheet.mjs'),
+    await readFile('scripts/pve-engine.mjs'),
     await readFile('scripts/update-data.mjs'),
   ]),
 );
