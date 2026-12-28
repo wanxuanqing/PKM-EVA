@@ -11,6 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 
 const offline = process.argv.includes('--offline');
+const pvpokeOnly = process.argv.includes('--pvpoke-only');
 const resume = process.argv.includes('--resume');
 const skipGym = process.argv.includes('--skip-gym');
 const noPrune = process.argv.includes('--no-prune');
@@ -33,6 +34,55 @@ async function fetchText(url) {
   });
   if (!res.ok) throw new Error(`Fetch failed (${res.status}): ${url}`);
   return res.text();
+}
+
+async function refreshPvPokeInBundle(previousCatalogPointer) {
+  const ptr = JSON.parse(await readFile('data/sources-current.json', 'utf8'));
+  const compressed = await readFile(ptr.file);
+  if (hash(compressed) !== ptr.sha256) throw new Error('Source checksum mismatch.');
+  const bundle = JSON.parse(gunzipSync(compressed).toString('utf8'));
+
+  const head = JSON.parse(
+    await fetchText('https://api.github.com/repos/pvpoke/pvpoke/commits/master'),
+  );
+  if (bundle.pvpoke?.commit === head.sha) {
+    console.log(`PvPoke unchanged at ${head.sha.slice(0, 12)}.`);
+    return;
+  }
+
+  console.log(
+    `Updating PvPoke: ${bundle.pvpoke?.commit?.slice(0, 12)} -> ${head.sha.slice(0, 12)}`,
+  );
+  const retrieved = new Date().toISOString();
+  const files = {};
+  for (const path of Object.keys(bundle.pvpoke.files)) {
+    files[path] = await fetchText(
+      `https://raw.githubusercontent.com/pvpoke/pvpoke/${head.sha}/${path}`,
+    );
+  }
+  bundle.gohubRetrieved ??= bundle.retrieved;
+  bundle.pvpoke = {
+    commit: head.sha,
+    date: head.commit.committer.date,
+    retrieved,
+    files,
+  };
+  bundle.retrieved = retrieved;
+  if (bundle.movesAudit) {
+    bundle.movesAudit = {
+      ...bundle.movesAudit,
+      previousCatalog: previousCatalogPointer,
+    };
+  }
+  const nextCompressed = gzipSync(JSON.stringify(bundle), { level: 9 });
+  const nextHash = hash(nextCompressed);
+  const nextFile = `data/raw/sources-${nextHash.slice(0, 12)}.json.gz`;
+  await writeFile(nextFile, nextCompressed);
+  await writeFile(
+    'data/sources-current.json.tmp',
+    JSON.stringify({ file: nextFile, sha256: nextHash }, null, 2) + '\n',
+  );
+  await rename('data/sources-current.json.tmp', 'data/sources-current.json');
 }
 
 async function refreshPokeMinersInBundle() {
@@ -112,12 +162,17 @@ const beforePointer = JSON.parse(await readFile('src/data/current.json', 'utf8')
 const beforeCatalog = JSON.parse(await readFile(`public${beforePointer.file}`, 'utf8'));
 
 if (!offline) {
-  runStep('scripts/update-moves.mjs', resume ? ['--resume'] : []);
-  await refreshPokeMinersInBundle();
-  runStep('scripts/update-max.mjs');
-  runStep('scripts/update-max-support.mjs');
-  if (!skipGym) {
-    await refreshGymDefense(beforeCatalog);
+  if (pvpokeOnly) {
+    await refreshPvPokeInBundle(beforePointer);
+    await refreshPokeMinersInBundle();
+  } else {
+    runStep('scripts/update-moves.mjs', resume ? ['--resume'] : []);
+    await refreshPokeMinersInBundle();
+    runStep('scripts/update-max.mjs');
+    runStep('scripts/update-max-support.mjs');
+    if (!skipGym) {
+      await refreshGymDefense(beforeCatalog);
+    }
   }
 }
 

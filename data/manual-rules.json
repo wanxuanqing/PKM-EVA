@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-28",
+  "version": "2026-12-27",
   "genderAliases": {
     "pikachu_5th_anniversary": "pikachu_flying_5th_anniv",
     "pikachu_flying": "pikachu_flying_01",
@@ -225,6 +225,17 @@
         "Mega Evolution is temporary and preserves this copy’s IVs."
       ],
       "source": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026"
+    },
+    {
+      "from": "froslass",
+      "to": "froslass_mega",
+      "kind": "temporary",
+      "requirements": [
+        "Mega Evolution debuts January 9, 2027 during Froslass Super Mega Raid Day. Unlock Mega Evolution for this copy and meet the current Mega Energy or cooldown requirements.",
+        "Weather Ball+ is available while Mega Evolved and gets stronger with Mega Level.",
+        "Mega Evolution is temporary and preserves this copy’s IVs."
+      ],
+      "source": "https://pokemongolive.com/news/froslass-super-mega-raid-day-2027"
     }
   ],
   "eventEdges": [
@@ -322,6 +333,11 @@
       "date": "2026-11-28",
       "source": "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
       "note": "Official debut during Clefable Super Mega Raid Day on November 28, 2026. This documents the debut, not ongoing raid availability."
+    },
+    "froslass_mega": {
+      "date": "2027-01-09",
+      "source": "https://pokemongolive.com/news/froslass-super-mega-raid-day-2027",
+      "note": "Scheduled debut during Froslass Super Mega Raid Day on January 9, 2027. This documents the debut, not ongoing raid availability."
     }
   }
 }

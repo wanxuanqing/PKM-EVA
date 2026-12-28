@@ -220,9 +220,16 @@ export function normalizeData({
     list.forEach((r, i) => {
       if (!gmMap.has(r.speciesId)) throw new Error(`Ranking has unknown form ${r.speciesId}.`);
       const p = gmMap.get(r.speciesId);
+      const canPurify =
+        (p.tags ?? []).includes('shadoweligible') && !(p.tags ?? []).includes('shadow');
       const moves = (r.moveset ?? [])
-        .map((id) => {
-          if (![...p.fastMoves, ...p.chargedMoves].includes(id)) return null;
+        .filter((id) => id && id !== 'none')
+        .map((id, idx) => {
+          const allowed =
+            idx === 0
+              ? p.fastMoves.includes(id)
+              : p.chargedMoves.includes(id) || (id === 'RETURN' && canPurify);
+          if (!allowed) return null;
           const move = gm.moves.find((m) => m.moveId === id);
           return move
             ? {
@@ -251,7 +258,12 @@ export function normalizeData({
   // These GO forms / intermediate stages are missing from the CSV despite being relevant.
   for (const id of ['spewpa', 'cosmog', 'cosmoem', 'rockruff_dusk']) if (gmMap.has(id)) ids.add(id);
   for (const p of gm.pokemon)
-    if (p.released && (p.family || ranked.has(p.speciesId))) ids.add(p.speciesId);
+    if (
+      p.released &&
+      !(p.tags ?? []).includes('duplicate') &&
+      (p.family || ranked.has(p.speciesId))
+    )
+      ids.add(p.speciesId);
   for (const form of raidForms) ids.add(form.id);
   for (const id of [...addedBattleForms, ...(rules.sourceBackedEntries ?? [])]) {
     if (!gmMap.has(id)) throw new Error('Missing source-backed species: ' + id);

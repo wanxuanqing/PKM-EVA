@@ -2,8 +2,12 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Catalog } from '../../src/types';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import pointer from '../../src/data/current.json' with { type: 'json' };
+const currentCatalog = JSON.parse(readFileSync(`public${pointer.file}`, 'utf8')) as Catalog;
+const dusclopsGlRank = currentCatalog.species.find((s) => s.id === 'dusclops')!.rankings.GL!.rank;
 const search = async (page: Page, name: string) => {
   await page.getByRole('combobox', { name: 'Pokémon name' }).fill(name);
   await page.getByRole('combobox', { name: 'Pokémon name' }).press('Enter');
@@ -214,7 +218,7 @@ for (const width of [360, 390, 430, 1280])
     await page.goto('/');
     await stable(page);
     const card = page.getByRole('article', { name: 'Dusclops Great League', exact: true });
-    await expect(card).toContainText('#78');
+    await expect(card).toContainText(`#${dusclopsGlRank}`);
     await expect(card).toContainText('98.53%');
     await noOverflow(page);
     await card.getByText('Details & requirements').click();
@@ -378,7 +382,7 @@ test('advanced settings preserve theoretical ranks and separate regional branche
   await stable(page);
   const card = page.getByRole('article', { name: 'Dusclops Great League', exact: true });
   await expect(card).toContainText('Already over the cap');
-  await expect(card).toContainText('#78');
+  await expect(card).toContainText(`#${dusclopsGlRank}`);
   await page.getByLabel('Current level', { exact: true }).fill('');
   await page.getByLabel('Best Buddy boost').check();
   await stable(page);
@@ -401,13 +405,13 @@ test('ML and raids share an explicit IV-sum preference without losing ML ranks',
 }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('/');
-  await search(page, 'mewtwo');
-  await page.getByLabel('Form', { exact: true }).selectOption('mewtwo');
+  await search(page, 'metagross');
+  await page.getByLabel('Form', { exact: true }).selectOption('metagross');
   await page.getByLabel('Paste all three IVs').fill('15/15/14');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await stable(page);
-  const ml = page.getByRole('article', { name: 'Mewtwo Master League', exact: true });
-  const raid = page.getByRole('article', { name: 'Mewtwo Raids', exact: true });
+  const ml = page.getByRole('article', { name: 'Metagross Master League', exact: true });
+  const raid = page.getByRole('article', { name: 'Metagross Raids', exact: true });
   for (const card of [ml, raid]) {
     await expect(card.getByText('Ideal IVs', { exact: true })).toHaveCount(0);
     await expect(card).toContainText('97.8%');
@@ -418,7 +422,7 @@ test('ML and raids share an explicit IV-sum preference without losing ML ranks',
   await expect(ml).toContainText('99.93%');
   await expect(ml).toContainText('IV rank (stat product)');
   await ml.getByText('Details & requirements').click();
-  await expect(ml).toContainText('99.479%');
+  await expect(ml).toContainText('99.419%');
   await noOverflow(page);
 });
 
